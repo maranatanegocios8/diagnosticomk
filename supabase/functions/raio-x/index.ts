@@ -16,6 +16,7 @@ import {
   normalizarTiktok, normalizarUrl, type RunRef, statusRun, TERMINAL, tipoDeLink,
 } from "./apify.ts";
 import { auditar, ROTULOS_RESPOSTAS } from "./auditoria.ts";
+import { LOGO_EMAIL_PNG_BASE64 } from "./logo_email.ts";
 import { qualificar } from "./qualificacao.ts";
 
 const env = (k: string, d = "") => Deno.env.get(k) ?? d;
@@ -239,8 +240,6 @@ async function enviarEmail(row: any) {
   const primeiroNome = String(row.nome).split(" ")[0];
   const corFaixa: Record<string, string> = { bom: "#16A34A", razoavel: "#CA8A04", atencao: "#EA580C", ruim: "#DC2626" };
   const cor = corFaixa[r.faixa as string] || "#6D3AED";
-  const base = (PAGINA_URL || row.pagina_url || "").replace(/\?.*$/, "");
-  const logo = base ? `${base.replace(/\/?$/, "/")}logo-branco.png` : "";
   const revelacoes: any[] = (r.revelacoes || []).slice(0, 2);
   const acoes: any[] = (r.faca_agora || []).slice(0, 3);
   const SANS = "Arial,Helvetica,sans-serif";
@@ -261,7 +260,8 @@ async function enviarEmail(row: any) {
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#EFEAFB" style="background:#EFEAFB"><tr><td align="center" style="padding:24px 12px">
  <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="width:100%;max-width:600px">
   <tr><td bgcolor="#14102B" style="background:#14102B;border-radius:18px 18px 0 0;padding:26px 28px 22px;font-family:${SANS}">
-    ${logo ? `<img src="${escHtml(logo)}" alt="Maranata" height="34" style="display:block;height:34px;width:auto;border:0;margin:0 0 14px">` : ""}
+    <img src="cid:logo-maranata" alt="Maranata Marketing" width="161" height="40" style="display:block;width:161px;height:40px;border:0;margin:0 0 16px">
+
     <div style="font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#C9B8FF">Diagnóstico MK · Maranata Marketing</div>
     <div style="font-size:26px;line-height:1.2;font-weight:bold;color:#FFFFFF;margin-top:8px">${escHtml(primeiroNome)}, o diagnóstico da ${escHtml(row.negocio)} está pronto</div>
   </td></tr>
@@ -307,7 +307,8 @@ async function enviarEmail(row: any) {
     const res = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${RESEND_API_KEY}` },
-      body: JSON.stringify({ from: EMAIL_REMETENTE, to: [row.email, ...(EMAIL_COPIA && EMAIL_COPIA.toLowerCase() !== String(row.email).toLowerCase() ? [EMAIL_COPIA] : [])], ...(EMAIL_COPIA ? { reply_to: EMAIL_COPIA } : {}), subject: `${primeiroNome}, sua nota é ${nota} de 10: diagnóstico da ${row.negocio}`, html, text: texto }),
+      body: JSON.stringify({ from: EMAIL_REMETENTE, to: [row.email, ...(EMAIL_COPIA && EMAIL_COPIA.toLowerCase() !== String(row.email).toLowerCase() ? [EMAIL_COPIA] : [])], ...(EMAIL_COPIA ? { reply_to: EMAIL_COPIA } : {}), subject: `${primeiroNome}, sua nota é ${nota} de 10: diagnóstico da ${row.negocio}`, html, text: texto,
+        attachments: [{ filename: "logo-maranata.png", content: LOGO_EMAIL_PNG_BASE64, content_type: "image/png", content_id: "logo-maranata" }] }),
     });
     if (res.ok) await db.from(TABELA).update({ avisos_enviados: { ...(row.avisos_enviados || {}), email: new Date().toISOString() } }).eq("id", row.id);
     else console.error("email", res.status, await res.text());
