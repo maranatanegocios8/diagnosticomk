@@ -1,0 +1,4 @@
+# A página chama a função sem login, por isso o JWT fica desligado.
+# A proteção é feita dentro da função: validação, limite por WhatsApp/IP e campo-armadilha.
+[functions.raio-x]
+verify_jwt = false

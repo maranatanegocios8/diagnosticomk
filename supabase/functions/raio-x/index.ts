@@ -1,0 +1,471 @@
+// Diagnóstico MK — Maranata Marketing
+// Supabase Edge Function (Deno). Toda a coleta é feita pela Apify; o relatório
+// é montado por regras (auditoria.ts), sem nenhuma IA.
+//
+//   POST /raio-x          -> recebe o quiz, salva o lead e dispara os robôs da Apify. Devolve { id }.
+//   GET  /raio-x?id=...   -> a página consulta a cada poucos segundos; cada consulta avança o processo:
+//                            scraping (robôs rodando) -> collecting (montando o relatório) -> done
+//   POST /raio-x?avancar= -> chamado pela própria Apify quando cada robô termina. Assim o relatório
+//                            fica pronto (e o lead recebe o link) mesmo que a página tenha sido fechada.
+//   GET  /raio-x?stats=1  -> quantas empresas já fizeram o Diagnóstico MK (prova social da capa).
+
+import { createClient } from "npm:@supabase/supabase-js@2";
+import {
+  abortarRun, apagarColeta, ACTORS, iniciarRun, inputInstagram, inputMapsConcorrentes, inputMapsNegocio, resolverPlaceId, inputSite, inputTiktok,
+  itensDataset, limparHandle, normalizarConcorrentes, normalizarInstagram, normalizarMapsNegocio, normalizarSite,
+  normalizarTiktok, normalizarUrl, type RunRef, statusRun, TERMINAL, tipoDeLink,
+} from "./apify.ts";
+import { auditar, ROTULOS_RESPOSTAS } from "./auditoria.ts";
+import { qualificar } from "./qualificacao.ts";
+
+const env = (k: string, d = "") => Deno.env.get(k) ?? d;
+
+const APIFY_TOKEN = env("APIFY_TOKEN");
+const WHATSAPP_MARANATA = env("MARANATA_WHATSAPP", "5514988145337");
+const SITE_MARANATA = env("MARANATA_SITE", "https://maranatamarketing.com");
+const ALLOWED_ORIGIN = env("ALLOWED_ORIGIN", "*");
+const LEAD_WEBHOOK_URL = env("LEAD_WEBHOOK_URL");
+const APIFY_MAX_USD = Number(env("APIFY_MAX_USD_POR_ROBO", "0.15"));
+const LIMITE_POR_EMPRESA = Number(env("LIMITE_POR_EMPRESA_DIA", "2"));
+const LIMITE_POR_WHATSAPP = Number(env("LIMITE_POR_WHATSAPP_DIA", "4"));
+const LIMITE_POR_IP = Number(env("LIMITE_POR_IP_DIA", "8"));
+const TEMPO_MAX_ROBOS_MS = 5 * 60_000;
+const PAGINA_URL = env("PAGINA_URL");                  // ex.: https://maranatamarketing.com/raio-x
+const RESEND_API_KEY = env("RESEND_API_KEY");          // opcional: envia o link do relatório por e-mail
+const EMAIL_REMETENTE = env("EMAIL_REMETENTE", "Maranata Marketing <raio-x@maranatamarketing.com>");
+// todo e-mail vai para o lead e também para este endereço (a equipe recebe o mesmo link); as respostas do lead caem nele também
+const EMAIL_COPIA = env("EMAIL_COPIA", "");
+const FUNCAO_URL = env("FUNCAO_URL") || `${env("SUPABASE_URL")}/functions/v1/raio-x`;
+
+const db = createClient(env("SUPABASE_URL"), env("SUPABASE_SERVICE_ROLE_KEY"), { auth: { persistSession: false } });
+const TABELA = "raio_x_auditorias";
+const OPTS = (webhookUrl?: string) => ({ timeoutSecs: 200, maxChargeUsd: APIFY_MAX_USD, webhookUrl });
+
+// chave que só a função sabe gerar: impede que alguém de fora "avance" um Diagnóstico MK alheio
+async function chave(id: string) {
+  const h = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${id}:${env("SUPABASE_SERVICE_ROLE_KEY")}`));
+  return [...new Uint8Array(h)].slice(0, 16).map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+const ganchoDe = async (id: string) => `${FUNCAO_URL}?avancar=${id}&k=${await chave(id)}`;
+const linkDe = (row: any) => {
+  const base = PAGINA_URL || row.pagina_url;
+  return base ? `${base}${base.includes("?") ? "&" : "?"}r=${row.id}` : null;
+};
+
+// ---------------- HTTP ----------------
+
+function cors(req: Request) {
+  const origin = req.headers.get("origin") || "*";
+  const lista = ALLOWED_ORIGIN.split(",").map((s) => s.trim());
+  const permitido = ALLOWED_ORIGIN === "*" ? "*" : lista.includes(origin) ? origin : lista[0];
+  return {
+    "Access-Control-Allow-Origin": permitido,
+    "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+    "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+    "Vary": "Origin",
+  };
+}
+const json = (req: Request, body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json; charset=utf-8", ...cors(req) } });
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors(req) });
+  try {
+    const u = new URL(req.url);
+    const ehApify = req.method === "POST" && u.searchParams.has("avancar"); // chamada da Apify: protegida pela chave "k"
+    // Com ALLOWED_ORIGIN definido, só a nossa página pode chamar. O navegador sempre envia o Origin nas chamadas da página;
+    // pedido sem Origin ou de outro site é recusado antes de tocar em qualquer dado.
+    if (ALLOWED_ORIGIN !== "*" && !ehApify) {
+      const permitidas = ALLOWED_ORIGIN.split(",").map((s) => s.trim()).filter(Boolean);
+      const origem = req.headers.get("origin") || "";
+      if (!permitidas.includes(origem)) return json(req, { erro: "Origem não autorizada." }, 403);
+    }
+    if (ehApify) return await avancar(req, u);
+    if (req.method === "POST") return await iniciar(req);
+    if (req.method === "GET" && u.searchParams.has("stats")) return await estatisticas(req);
+    if (req.method === "GET") return await consultar(req);
+    return json(req, { erro: "Método não suportado" }, 405);
+  } catch (e) {
+    console.error(e);
+    return json(req, { erro: "Erro interno. Tente novamente em instantes." }, 500);
+  }
+});
+
+// ---------------- POST: inicia ----------------
+
+const txt = (v: unknown, max = 120) => (typeof v === "string" ? v.trim().slice(0, max) : "");
+
+function normalizarWhats(v: string): string | null {
+  let d = v.replace(/\D/g, "");
+  // a página manda "+código do país + número": confiamos no código escolhido
+  if (v.trim().startsWith("+")) return d.length >= 8 && d.length <= 15 ? d : null;
+  if (d.startsWith("00")) d = d.slice(2);
+  if (d.length === 10 || d.length === 11) d = "55" + d;
+  if (d.length === 9 && /^9/.test(d)) d = "351" + d;
+  if (d.length < 11 || d.length > 15) return null;
+  return d;
+}
+
+async function dispararSite(url: string, origem: string, gancho?: string): Promise<RunRef> {
+  const tipo = tipoDeLink(url);
+  if (tipo !== "site") return { actor: "", pulado: true, url, origem, tipo };
+  try {
+    const r = await iniciarRun(ACTORS.site, inputSite(url), APIFY_TOKEN, { ...OPTS(gancho), timeoutSecs: 150 });
+    return { ...r, url, origem, tipo };
+  } catch (e) {
+    return { actor: ACTORS.site, erro: String((e as Error).message).slice(0, 200), url, origem, tipo };
+  }
+}
+
+async function iniciar(req: Request) {
+  if (!APIFY_TOKEN) return json(req, { erro: "Servidor sem APIFY_TOKEN configurado." }, 500);
+  let b: any;
+  try { b = await req.json(); } catch { return json(req, { erro: "Dados inválidos." }, 400); }
+  if (txt(b.empresa_url)) return json(req, { id: crypto.randomUUID() }); // armadilha anti-spam
+
+  const nome = txt(b.nome, 80);
+  const email = txt(b.email, 120).toLowerCase();
+  const whatsapp = normalizarWhats(txt(b.whatsapp, 30));
+  const negocio = txt(b.negocio, 100);
+  const segmento = txt(b.segmento, 60);
+  const cidade = txt(b.cidade, 80);
+  const bairro = txt(b.bairro, 80) || null;
+  const instagram = limparHandle(txt(b.instagram, 120));
+  const tiktok = limparHandle(txt(b.tiktok, 120));
+  const site = normalizarUrl(txt(b.site, 200));
+  const mapsUrl = txt(b.maps_url, 500) || null;
+
+  const erros: string[] = [];
+  if (nome.length < 2) erros.push("nome");
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) erros.push("email");
+  if (!whatsapp) erros.push("whatsapp");
+  if (negocio.length < 2) erros.push("negocio");
+  if (segmento.length < 2) erros.push("segmento");
+  if (cidade.length < 2) erros.push("cidade");
+  if (b.consentimento !== true) erros.push("consentimento");
+  if (erros.length) return json(req, { erro: "Confira os campos destacados.", campos: erros }, 400);
+
+  const respostas: Record<string, string> = {};
+  const r = b.respostas && typeof b.respostas === "object" ? b.respostas : {};
+  for (const k of Object.keys(ROTULOS_RESPOSTAS)) {
+    const v = txt(r[k], 30);
+    if (v && ROTULOS_RESPOSTAS[k][v]) respostas[k] = v;
+  }
+  const desafio = txt(r.desafio, 300);
+  if (desafio) respostas.desafio = desafio;
+  const pagina = txt(b.pagina, 300);
+  const paginaUrl = /^https:\/\/[^\s]+$/.test(pagina) ? pagina.split("#")[0].replace(/[?&]demo=[^&]*/, "") : null;
+
+  const ip = (req.headers.get("x-forwarded-for") || "").split(",")[0].trim() || null;
+  const desde = new Date(Date.now() - 86_400_000).toISOString();
+  const { data: anteriores } = await db.from(TABELA).select("id, negocio, status").eq("whatsapp", whatsapp).gte("created_at", desde).order("created_at", { ascending: false });
+  // da mesma empresa, o mesmo WhatsApp pode refazer o diagnóstico até LIMITE_POR_EMPRESA vezes por dia (ex.: depois de corrigir o link do Google);
+  // passou disso, recusamos. NUNCA devolvemos o id de um relatório existente: o WhatsApp e o nome da empresa não provam
+  // quem está pedindo, e quem soubesse os dois leria o relatório (e os dados de contato) de outra pessoa.
+  const mesmaEmpresa = (anteriores || []).filter((a: any) => a.negocio.toLowerCase() === negocio.toLowerCase() && a.status !== "error");
+  if (mesmaEmpresa.length >= LIMITE_POR_EMPRESA) {
+    return json(req, { erro: "Este diagnóstico já foi gerado hoje. Abra o link que enviamos por e-mail ou fale com a gente no WhatsApp." }, 429);
+  }
+  if ((anteriores || []).length >= LIMITE_POR_WHATSAPP) return json(req, { erro: "Você já fez vários diagnósticos hoje. Fale com a gente no WhatsApp para uma análise completa." }, 429);
+  if (ip) {
+    const { count } = await db.from(TABELA).select("id", { count: "exact", head: true }).eq("ip", ip).gte("created_at", desde);
+    if ((count || 0) >= LIMITE_POR_IP) return json(req, { erro: "Muitas análises a partir desta conexão hoje. Tente amanhã ou fale com a gente no WhatsApp." }, 429);
+  }
+
+  const utm: Record<string, string> = {};
+  if (b.utm && typeof b.utm === "object") {
+    for (const k of ["utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term", "ref"]) { const v = txt(b.utm[k], 100); if (v) utm[k] = v; }
+  }
+
+  // dispara os robôs em paralelo (o site só se foi informado; senão, procuramos depois no Google e no Instagram)
+  const id = crypto.randomUUID();
+  const gancho = await ganchoDe(id);
+  const tarefas: Record<string, Promise<RunRef> | null> = {
+    instagram: instagram ? iniciarRun(ACTORS.instagram, inputInstagram(instagram), APIFY_TOKEN, OPTS(gancho)) : null,
+    tiktok: tiktok ? iniciarRun(ACTORS.tiktok, inputTiktok(tiktok), APIFY_TOKEN, OPTS(gancho)) : null,
+    google: iniciarRun(ACTORS.maps, inputMapsNegocio({ negocio, cidade, bairro, mapsUrl, placeId: await resolverPlaceId(mapsUrl) }), APIFY_TOKEN, OPTS(gancho)),
+    concorrentes: iniciarRun(ACTORS.maps, inputMapsConcorrentes({ segmento, cidade, bairro }), APIFY_TOKEN, OPTS(gancho)),
+    site: site ? dispararSite(site, "informado", gancho) : null,
+  };
+  const runs: Record<string, RunRef> = {};
+  await Promise.all(Object.entries(tarefas).map(async ([k, p]) => {
+    if (!p) { if (k !== "site") runs[k] = { actor: "", pulado: true }; return; }
+    try { runs[k] = await p; } catch (e) { runs[k] = { actor: "", erro: String((e as Error).message).slice(0, 200) }; }
+  }));
+
+  const { data, error } = await db.from(TABELA).insert({
+    id, status: "scraping", nome, whatsapp, email, consentimento: true,
+    negocio, segmento, cidade, bairro, instagram, tiktok, site, maps_url: mapsUrl,
+    respostas, apify_runs: runs, ip, user_agent: txt(req.headers.get("user-agent"), 300) || null, utm, pagina_url: paginaUrl,
+  }).select("*").single();
+  if (error) throw error;
+  // avisa a equipe na hora: lead respondido em minutos fecha muito mais
+  avisarEquipe("lead_novo", data);
+  return json(req, { id: data.id, link: linkDe(data), email: !!RESEND_API_KEY });
+}
+
+// ---------------- avisos ----------------
+
+function avisarEquipe(evento: "lead_novo" | "raio_x_pronto", row: any) {
+  if (!LEAD_WEBHOOK_URL) return;
+  const r = row.resultado || {};
+  fetch(LEAD_WEBHOOK_URL, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      evento, id: row.id, criado_em: row.created_at,
+      nome: row.nome, whatsapp: row.whatsapp, email: row.email,
+      negocio: row.negocio, segmento: row.segmento, cidade: row.cidade, instagram: row.instagram, site: row.site,
+      respostas: row.respostas, utm: row.utm, link_relatorio: linkDe(row),
+      ...(evento === "raio_x_pronto" ? {
+        nota: r.nota, temperatura: row.temperatura, lead_pontos: row.lead_pontos, motivos: row.qualificacao?.motivos ?? [],
+        faca_agora: (r.faca_agora || []).map((x: any) => x.titulo),
+        whatsapp_link: `https://wa.me/${row.whatsapp}?text=${encodeURIComponent(`Olá, ${String(row.nome).split(" ")[0]}! Aqui é da Maranata Marketing. Vi o Diagnóstico MK da ${row.negocio} e separei 15 minutos para te mostrar por onde começar. Pode ser hoje?`)}`,
+      } : {}),
+    }),
+  }).catch(() => {});
+}
+
+const escHtml = (t: unknown) => String(t ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]!));
+
+async function enviarEmail(row: any) {
+  const link = linkDe(row);
+  if (!RESEND_API_KEY || !link || row.avisos_enviados?.email) return;
+  const r = row.resultado || {};
+  const nota = String(r.nota ?? "").replace(".", ",");
+  const acao = r.faca_agora?.[0]?.titulo;
+  const zap = `https://wa.me/${WHATSAPP_MARANATA}?text=${encodeURIComponent(r.cta?.mensagem || "")}`;
+  const html = `<div style="font-family:Arial,Helvetica,sans-serif;max-width:520px;margin:0 auto;color:#1C1B22;line-height:1.5">
+  <p style="font-size:13px;color:#6B6880;margin:0 0 18px">Maranata Marketing · Diagnóstico MK</p>
+  <h1 style="font-size:22px;margin:0 0 10px">${escHtml(String(row.nome).split(" ")[0])}, o Diagnóstico MK da ${escHtml(row.negocio)} está pronto</h1>
+  <p style="margin:0 0 6px">Nota geral: <b>${escHtml(nota)} de 10</b>. ${escHtml(r.veredito || "")}.</p>
+  ${acao ? `<p style="margin:0 0 18px">A ação que mais pesa agora: <b>${escHtml(acao)}</b>.</p>` : ""}
+  <p style="margin:0 0 22px"><a href="${escHtml(link)}" style="display:inline-block;background:#6D3AED;color:#fff;text-decoration:none;padding:12px 20px;border-radius:10px;font-weight:bold">Abrir meu relatório</a></p>
+  <p style="margin:0 0 8px;font-size:14px">Quer ajuda para colocar o plano em prática? A revisão do seu Diagnóstico MK com um especialista é gratuita e leva 15 minutos.</p>
+  <p style="margin:0 0 26px"><a href="${escHtml(zap)}" style="color:#1E8E3E;font-weight:bold">Agendar a revisão pelo WhatsApp</a></p>
+  <p style="font-size:12px;color:#8A8799;margin:0">Você recebeu este e-mail porque pediu o Diagnóstico MK da Maranata Marketing. Guarde o link: ele abre o seu relatório completo e o PDF.</p></div>`;
+  try {
+    const res = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${RESEND_API_KEY}` },
+      body: JSON.stringify({ from: EMAIL_REMETENTE, to: [row.email, ...(EMAIL_COPIA && EMAIL_COPIA.toLowerCase() !== String(row.email).toLowerCase() ? [EMAIL_COPIA] : [])], ...(EMAIL_COPIA ? { reply_to: EMAIL_COPIA } : {}), subject: `Diagnóstico MK da ${row.negocio}: nota ${nota} de 10`, html }),
+    });
+    if (res.ok) await db.from(TABELA).update({ avisos_enviados: { ...(row.avisos_enviados || {}), email: new Date().toISOString() } }).eq("id", row.id);
+    else console.error("email", res.status, await res.text());
+  } catch (e) { console.error("email", e); }
+}
+
+// ---------------- POST ?avancar: a Apify avisa que um robô terminou ----------------
+
+async function avancar(req: Request, u: URL) {
+  const id = u.searchParams.get("avancar") || "";
+  if (!UUID.test(id) || u.searchParams.get("k") !== await chave(id)) return json(req, { ok: false }, 403);
+  try { await processar(id); } catch (e) { console.error("avancar", e); }
+  return json(req, { ok: true });
+}
+
+// ---------------- GET ?stats: prova social ----------------
+
+async function estatisticas(req: Request) {
+  const { count } = await db.from(TABELA).select("id", { count: "exact", head: true }).eq("status", "done");
+  return new Response(JSON.stringify({ analisadas: count || 0 }), {
+    headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "public, max-age=600", ...cors(req) },
+  });
+}
+
+// ---------------- GET: consulta e avança ----------------
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const estado = (r?: RunRef) => !r ? "aguardando" : r.pulado ? "pulado" : r.erro || !r.runId ? "falhou"
+  : r.status && TERMINAL.includes(r.status) ? (r.status === "SUCCEEDED" ? "ok" : "falhou") : "rodando";
+
+async function consultar(req: Request) {
+  const id = new URL(req.url).searchParams.get("id") || "";
+  if (!UUID.test(id)) return json(req, { erro: "Diagnóstico MK não encontrado." }, 404);
+  const r = await processar(id);
+  // relatório com dados pessoais: nada de cache compartilhado nem de indexação em buscadores
+  const privado = { "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex, nofollow", "Referrer-Policy": "no-referrer" };
+  const resp = r ? json(req, r) : json(req, { erro: "Diagnóstico MK não encontrado." }, 404);
+  for (const [k, v] of Object.entries(privado)) resp.headers.set(k, v);
+  return resp;
+}
+
+async function processar(id: string): Promise<Record<string, unknown> | null> {
+  let { data: row } = await db.from(TABELA).select("*").eq("id", id).maybeSingle();
+  if (!row) return null;
+
+  const agora = Date.now();
+  if (row.status === "collecting" && (!row.lock_at || agora - Date.parse(row.lock_at) > 120_000)) {
+    row = (await mudar(row, "collecting", { status: "scraping" })) ?? row;
+  }
+
+  if (row.status === "scraping") {
+    const runs: Record<string, RunRef> = row.apify_runs || {};
+    await Promise.all(Object.values(runs).map(async (r) => {
+      if (estado(r) !== "rodando") return;
+      try { r.status = await statusRun(r.runId!, APIFY_TOKEN); } catch { /* tenta na próxima */ }
+    }));
+    const progresso: Record<string, string> = {};
+    for (const k of ["google", "concorrentes", "instagram", "tiktok", "site"]) progresso[k] = estado(runs[k]);
+
+    // sem site informado: quando Google e Instagram terminam, procuramos o site neles e mandamos a Apify ler
+    if (!runs.site && ["google", "instagram"].every((k) => progresso[k] !== "rodando")) {
+      runs.site = await descobrirSite(runs, await ganchoDe(id));
+      progresso.site = estado(runs.site);
+      await db.from(TABELA).update({ apify_runs: runs }).eq("id", id).eq("status", "scraping");
+      return { id, status: "processando", etapa: "coletando", progresso };
+    }
+
+    const todos = Object.values(progresso).every((p) => p !== "rodando" && p !== "aguardando");
+    const estourou = agora - Date.parse(row.created_at) > TEMPO_MAX_ROBOS_MS;
+    if (!todos && !estourou) {
+      await db.from(TABELA).update({ apify_runs: runs }).eq("id", id).eq("status", "scraping");
+      return { id, status: "processando", etapa: "coletando", progresso };
+    }
+    const meu = await mudar(row, "scraping", { status: "collecting", lock_at: new Date().toISOString(), apify_runs: runs });
+    if (!meu) return { id, status: "processando", etapa: "montando", progresso };
+    if (estourou) await Promise.all(Object.values(runs).filter((r) => estado(r) === "rodando").map((r) => abortarRun(r.runId!, APIFY_TOKEN)));
+    row = await montar(meu, runs);
+  }
+
+  if (row.status === "done") return { id, status: "pronto", resultado: row.resultado, link: linkDe(row) };
+  if (row.status === "error") return { id, status: "erro", erro: "Não conseguimos concluir seu Diagnóstico MK. Fale com a gente no WhatsApp que fazemos manualmente." };
+  return { id, status: "processando", etapa: "montando" };
+}
+
+async function mudar(row: any, de: string, campos: Record<string, unknown>) {
+  const { data } = await db.from(TABELA).update(campos).eq("id", row.id).eq("status", de).select("*");
+  return data && data.length ? data[0] : null;
+}
+
+async function itensDe(r?: RunRef, limite = 50): Promise<any[] | null> {
+  if (!r || r.pulado || r.erro || !r.datasetId) return null;
+  try { return await itensDataset(r.datasetId, APIFY_TOKEN, limite); } catch { return null; }
+}
+
+async function descobrirSite(runs: Record<string, RunRef>, gancho?: string): Promise<RunRef> {
+  const [gm, ig] = await Promise.all([itensDe(runs.google, 3), itensDe(runs.instagram, 2)]);
+  const candidatos: [string | null | undefined, string][] = [
+    [gm?.find((x) => x?.website)?.website, "perfil do Google"],
+    [ig?.[0]?.externalUrl, "link da bio do Instagram"],
+  ];
+  let linkBio: RunRef | null = null;
+  for (const [u, origem] of candidatos) {
+    const n = normalizarUrl(u);
+    if (!n) continue;
+    const t = tipoDeLink(n);
+    if (t === "site") return await dispararSite(n, origem, gancho);
+    if (!linkBio) linkBio = { actor: "", pulado: true, url: n, origem, tipo: t };
+  }
+  return linkBio ?? { actor: "", pulado: true, tipo: "nenhum" };
+}
+
+async function montar(row: any, runs: Record<string, RunRef>) {
+  try {
+    const pegar = async (k: string, limite: number) => {
+      const r = runs[k];
+      if (!r || r.pulado) return { pulado: true, itens: [] as any[] };
+      const itens = await itensDe(r, limite);
+      if (itens === null || (!itens.length && r.status !== "SUCCEEDED")) return { falhou: true, itens: [] as any[] };
+      return { itens };
+    };
+    const [ig, tt, gm, cc, st] = await Promise.all([pegar("instagram", 5), pegar("tiktok", 20), pegar("google", 5), pegar("concorrentes", 10), pegar("site", 10)]);
+
+    const dados: any = {};
+    dados.instagram = ig.pulado ? { pulado: true } : ig.falhou ? { falhou: true } : normalizarInstagram(ig.itens);
+    dados.tiktok = tt.pulado ? { pulado: true } : tt.falhou ? { falhou: true } : normalizarTiktok(tt.itens);
+    dados.google = gm.falhou ? { falhou: true } : normalizarMapsNegocio(gm.itens, row.negocio, !!row.maps_url);
+    dados.concorrentes = cc.falhou ? { falhou: true } : normalizarConcorrentes(cc.itens, dados.google);
+    const rs = runs.site;
+    dados.site = !rs || rs.pulado
+      ? { tem_site: false, tipo: rs?.tipo || null, url: rs?.url || null, origem: rs?.origem || null }
+      : normalizarSite(st.itens, rs);
+
+    const ctx = { negocio: row.negocio, segmento: row.segmento, cidade: row.cidade };
+    const a = auditar(dados, row.respostas || {}, ctx);
+    const codigo = String(row.id).slice(0, 8).toUpperCase();
+    const handle = dados.instagram?.encontrado ? `@${dados.instagram.username}` : row.negocio;
+
+    const q = qualificar(row.respostas || {}, a.nota, dados);
+
+    // o que o lead preencheu no quiz, incluindo os dados de contato (aparecem na página 2 do relatório)
+    const rr: Record<string, string> = row.respostas || {};
+    const resp = (k: string) => (rr[k] && ROTULOS_RESPOSTAS[k]?.[rr[k]]) || null;
+    const igUser = String(row.instagram || "").replace(/^@/, "");
+    const ttUser = String(row.tiktok || "").replace(/^@/, "");
+    const zapDigitos = String(row.whatsapp || "").replace(/\D/g, "");
+    const zapBonito = /^55\d{2}9?\d{8}$/.test(zapDigitos)
+      ? `+55 ${zapDigitos.slice(2, 4)} ${zapDigitos.slice(4, -4)}-${zapDigitos.slice(-4)}`
+      : (zapDigitos ? `+${zapDigitos}` : String(row.whatsapp || ""));
+    const informado: { grupo: string; rotulo: string; valor: string; link?: string }[] = [
+      { grupo: "Seus dados", rotulo: "Nome", valor: String(row.nome || "") },
+      { grupo: "Seus dados", rotulo: "WhatsApp", valor: zapBonito },
+      { grupo: "Seus dados", rotulo: "E-mail", valor: String(row.email || "") },
+      { grupo: "A empresa", rotulo: "Nome", valor: row.negocio },
+      { grupo: "A empresa", rotulo: "Ramo", valor: row.segmento },
+      { grupo: "A empresa", rotulo: "Cidade", valor: [row.bairro, row.cidade].filter(Boolean).join(", ") },
+      igUser ? { grupo: "Presença online", rotulo: "Instagram", valor: `@${igUser}`, link: `https://www.instagram.com/${igUser}/` } : null,
+      ttUser ? { grupo: "Presença online", rotulo: "TikTok", valor: `@${ttUser}`, link: `https://www.tiktok.com/@${ttUser}` } : null,
+      row.site ? { grupo: "Presença online", rotulo: "Site", valor: String(row.site).replace(/^https?:\/\//, "").replace(/\/$/, ""), link: /^https?:\/\//i.test(row.site) ? row.site : `https://${row.site}` } : { grupo: "Presença online", rotulo: "Site", valor: "Não informou" },
+      row.maps_url ? { grupo: "Presença online", rotulo: "Perfil no Google", valor: "Link informado", link: /^https?:\/\//i.test(row.maps_url) ? row.maps_url : undefined } : { grupo: "Presença online", rotulo: "Perfil no Google", valor: resp("tem_google") || "Procuramos pelo nome" },
+      resp("origem_clientes") ? { grupo: "Clientes e momento", rotulo: "De onde vêm os clientes", valor: resp("origem_clientes")! } : null,
+      resp("agendamento") ? { grupo: "Clientes e momento", rotulo: "Como agendam", valor: resp("agendamento")! } : null,
+      resp("responde_avaliacoes") ? { grupo: "Clientes e momento", rotulo: "Responde avaliações", valor: resp("responde_avaliacoes")! } : null,
+      resp("tempo_resposta") ? { grupo: "Clientes e momento", rotulo: "Tempo de resposta", valor: resp("tempo_resposta")! } : null,
+      resp("anuncios") ? { grupo: "Clientes e momento", rotulo: "Anúncios", valor: resp("anuncios")! } : null,
+      resp("mede_resultados") ? { grupo: "Clientes e momento", rotulo: "Mede os resultados", valor: resp("mede_resultados")! } : null,
+      resp("investimento") ? { grupo: "Clientes e momento", rotulo: "Investimento em marketing", valor: resp("investimento")! } : null,
+      resp("faturamento") ? { grupo: "Clientes e momento", rotulo: "Faturamento mensal", valor: resp("faturamento")! } : null,
+      resp("objetivo") ? { grupo: "Clientes e momento", rotulo: "Objetivo em 90 dias", valor: resp("objetivo")! } : null,
+      rr.desafio ? { grupo: "Clientes e momento", rotulo: "Maior desafio", valor: rr.desafio } : null,
+    ].filter(Boolean) as any[];
+
+    const resultado = {
+      versao: 3,
+      link: linkDe(row),
+      gerado_em: new Date().toISOString(),
+      codigo,
+      nome: String(row.nome).split(" ")[0],
+      negocio: row.negocio,
+      segmento: row.segmento,
+      cidade: row.cidade,
+      titulo: handle,
+      fontes: [
+        dados.instagram?.encontrado && "Instagram", dados.google?.encontrado && "Google", (dados.site?.tem_site && dados.site.online !== false) && "site",
+        dados.tiktok?.encontrado && "TikTok", dados.concorrentes?.total_listados && `${dados.concorrentes.concorrentes.length} concorrentes`,
+      ].filter(Boolean),
+      ...a,
+      informado,
+      busca: { termo: `${row.segmento} em ${row.cidade}`, posicao: dados.concorrentes?.posicao_negocio ?? null },
+      voce: dados.google?.encontrado ? { titulo: row.negocio, nota: dados.google.nota, avaliacoes: dados.google.avaliacoes, tem_site: !!(dados.site?.tem_site && dados.site.online !== false) } : null,
+      concorrentes: dados.concorrentes?.concorrentes ?? [],
+      avisos: [
+        dados.google?.encontrado && dados.google.confianca === "baixa" ? `No Google encontramos "${dados.google.titulo}". Se não for a sua empresa, nos avise no WhatsApp que refazemos.` : null,
+        dados.google?.falhou ? "Não conseguimos ler o Google Maps agora; essa parte ficou de fora da nota." : null,
+        dados.instagram?.falhou ? "Não conseguimos ler o Instagram agora; essa parte ficou de fora da nota." : null,
+        dados.tiktok?.falhou ? "Não conseguimos ler o TikTok agora; essa parte ficou de fora da nota." : null,
+      ].filter(Boolean),
+      cta: {
+        whatsapp: WHATSAPP_MARANATA,
+        site: SITE_MARANATA,
+        mensagem: `Olá! Fiz o Diagnóstico MK da ${row.negocio} (código ${codigo}) e tirei ${String(a.nota).replace(".", ",")} de 10. Quero agendar a revisão gratuita de 15 minutos${a.faca_agora[0] ? `, começando por: ${a.faca_agora[0].titulo.charAt(0).toLowerCase() + a.faca_agora[0].titulo.slice(1)}` : ""}.`,
+      },
+    };
+
+    const { data } = await db.from(TABELA)
+      .update({ dados, score: Math.round(a.nota * 10), resultado, status: "done", lock_at: null, temperatura: q.temperatura, lead_pontos: q.pontos, qualificacao: q })
+      .eq("id", row.id).select("*").single();
+
+    if (data) {
+      avisarEquipe("raio_x_pronto", data);
+      await enviarEmail(data);
+      // privacidade: o que precisávamos já está no relatório; as cópias brutas no fornecedor são apagadas
+      await Promise.all(Object.values(runs).filter((r) => r && !r.pulado).map((r) => apagarColeta(r, APIFY_TOKEN)));
+    }
+    return data;
+  } catch (e) {
+    console.error("montar", e);
+    const { data } = await db.from(TABELA).update({ status: "error", erro: String((e as Error).message).slice(0, 500) }).eq("id", row.id).select("*").single();
+    return data;
+  }
+}

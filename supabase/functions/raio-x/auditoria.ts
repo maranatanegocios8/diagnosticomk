@@ -1,0 +1,592 @@
+// Regras da auditoria do Diagnóstico MK.
+// Tudo aqui é calculado a partir dos dados da Apify e das respostas do quiz:
+// notas de 0 a 10, os textos "O que encontrei" e "O que fazer" e o plano de ação.
+// Nenhuma IA: os mesmos dados sempre geram o mesmo relatório.
+
+export type Faixa = "bom" | "razoavel" | "atencao" | "ruim" | "cinza";
+export type Area = {
+  chave: string;
+  grupo: "instagram" | "google" | "site" | "tiktok" | "atendimento";
+  nome: string;
+  nota: number | null;
+  faixa: Faixa;
+  rotulo: string;
+  encontrei: string;
+  fazer: string;
+};
+export type Prazo = "Hoje" | "Esta semana" | "7 dias" | "15 dias" | "Mensal";
+export type Acao = { titulo: string; motivo: string; prioridade: "Alta" | "Média"; prazo: Prazo; peso: number; area: string; entrega?: string };
+
+// A entrega de cada ação, escrita para aquela ação (o começo do título identifica qual é).
+const ENTREGA_ACAO: [RegExp, string][] = [
+  [/^Criar o Instagram profissional/, "Criamos o perfil do zero: nome, bio, visual e link direto para o WhatsApp, com os primeiros posts já no ar."],
+  [/^Deixar o Instagram público/, "Ajustamos a conta hoje e deixamos o perfil pronto para ser encontrado, com categoria e botões de contato."],
+  [/^Postar 3 vezes por semana/, "Planejamos o mês inteiro de posts, produzimos e publicamos nos dias fixos, e você só aprova."],
+  [/^Publicar 2 Reels/, "Roteirizamos, gravamos ou editamos 2 Reels por semana, com gancho nos primeiros segundos e legenda na tela."],
+  [/^Fixar o Reels mais visto/, "Escolhemos o Reels de maior alcance e montamos a vitrine do topo do perfil em volta dele."],
+  [/^Puxar conversa nos posts/, "Criamos as perguntas e as chamadas que geram comentário, e respondemos cada um na primeira hora."],
+  [/^Colocar uma chamada para ação/, "Escrevemos todas as legendas, cada uma com uma chamada única para agendar ou chamar no WhatsApp."],
+  [/^Colocar um link direto para o WhatsApp na bio/, "Configuramos o link da bio com mensagem pronta, para quem gostar do perfil chamar com um toque."],
+  [/^Trocar o agregador de links/, "Substituímos o agregador por um link direto para o WhatsApp ou para a agenda, medindo os cliques."],
+  [/^Reescrever nome e bio/, "Reescrevemos nome e bio com o termo que as pessoas buscam, a cidade e uma chamada clara para agendar."],
+  [/^Mudar o Instagram para conta profissional/, "Convertemos e configuramos a conta, ativando categoria, botões de contato e métricas de alcance."],
+  [/^Fixar 3 posts que vendem/, "Criamos os 3 posts fixados: quem somos, resultado de cliente e o conteúdo de maior alcance."],
+  [/^Criar os destaques/, "Desenhamos e publicamos os destaques que respondem preço, resultado, depoimentos e como agendar."],
+  [/^Publicar 1 resultado ou depoimento/, "Coletamos, editamos e publicamos 1 prova por semana (antes e depois ou depoimento), já com a autorização do cliente."],
+  [/^Criar e verificar o Perfil da Empresa/, "Criamos o Perfil da Empresa, cuidamos da verificação e já o entregamos completo, com categoria, fotos e horário."],
+  [/^Corrigir o status de/, "Corrigimos o status junto ao Google e conferimos que a empresa volta a aparecer como aberta."],
+  [/^Reivindicar o Perfil/, "Reivindicamos o perfil em seu nome e assumimos o controle de fotos, horário e respostas."],
+  [/^Ligar o site ou o WhatsApp ao Perfil/, "Ligamos o WhatsApp e o site ao perfil, com link rastreado para você ver quantos chamaram pelo Maps."],
+  [/^Subir de 10 a 15 fotos/, "Selecionamos, tratamos e publicamos as fotos de fachada, ambiente, equipe e trabalhos que fazem o cliente escolher você."],
+  [/^Responder as avaliações negativas/, "Respondemos cada crítica com o tom certo, transformando a reclamação em prova de cuidado."],
+  [/^Pedir avaliação no Google/, "Montamos o fluxo que manda o link da avaliação por WhatsApp logo depois de cada atendimento, para o volume crescer toda semana."],
+  [/^Voltar a receber avaliações/, "Reativamos o fluxo de pedido de avaliação e acompanhamos o ritmo de novas avaliações por semana."],
+  [/^Responder todas as avaliações/, "Respondemos todas as avaliações, as antigas e as novas, com a voz da sua marca."],
+  [/^Recuperar a nota do Google/, "Montamos um plano de recuperação: tratamos as críticas, ativamos clientes satisfeitos a avaliar e subimos a média."],
+  [/^Entrar no top 3 do Google Maps/, "Rodamos o plano de visibilidade local (perfil, avaliações e conteúdo) e medimos a posição todo mês até chegar ao top 3."],
+  [/^Criar um site próprio/, "Criamos o seu site, rápido no celular, com serviços, preços, fotos, mapa e botões de WhatsApp e agendamento."],
+  [/^Colocar o site de volta no ar/, "Diagnosticamos a queda, recolocamos o site no ar e deixamos o monitoramento ligado."],
+  [/^Colocar botão de WhatsApp/, "Instalamos o botão de WhatsApp com mensagem pronta e medimos os cliques."],
+  [/^Adaptar o site para celular/, "Refazemos o layout para o celular, que é de onde vem a maioria das buscas locais."],
+  [/^Ativar o HTTPS/, "Ativamos o certificado de segurança e conferimos todas as páginas."],
+  [/^Instalar Google Analytics/, "Instalamos a medição e o rastreio de conversão, e você passa a ver quantos clientes chegam pelo site."],
+  [/^Colocar agendamento online/, "Implantamos o agendamento online no site e na bio, para marcar na hora, a qualquer horário."],
+  [/^Ligar Instagram, Google e site/, "Ligamos Instagram, Google e site num caminho único até o seu WhatsApp, sem cliente se perdendo no meio."],
+  [/^Postar no TikTok/, "Adaptamos os seus Reels para o TikTok e publicamos por você, sem trabalho extra."],
+  [/^Ativar resposta automática/, "Configuramos o WhatsApp Business com saudação, respostas rápidas e organização das conversas."],
+  [/^Trocar o "impulsionar"/, "Estruturamos anúncios de mensagem para quem está perto e acompanhamos o custo por conversa."],
+  [/^Testar anúncios de mensagem/, "Montamos uma campanha de teste com verba pequena e mostramos quantas conversas ela traz."],
+];
+
+// O que a Maranata faz em cada área. É isso que aparece no lugar de "passo a passo": o relatório mostra o problema,
+// o que ele custa e que a Maranata resolve, em vez de ensinar o lead a fazer sozinho.
+const ENTREGA: Record<string, string> = {
+  instagram: "Criamos o Instagram profissional da empresa, com bio, visual e link direto para o WhatsApp, já pronto para atrair clientes.",
+  ig_frequencia: "Cuidamos do calendário e da produção dos posts do mês inteiro, para o perfil nunca parar e você seguir focado no atendimento.",
+  ig_formatos: "Roteirizamos, gravamos e editamos os Reels que alcançam gente nova da sua cidade, o formato que mais cresce hoje.",
+  ig_engajamento: "Criamos posts que geram conversa e cuidamos das respostas, transformando seguidor em mensagem no seu WhatsApp.",
+  ig_legendas: "Escrevemos todas as legendas, cada uma com a chamada certa para agendar ou chamar no WhatsApp.",
+  ig_link: "Configuramos o link da bio direto para o seu WhatsApp ou agenda, com mensagem pronta, sem clique sobrando no caminho.",
+  ig_bio: "Reescrevemos nome e bio para a empresa ser encontrada na busca e para quem chega saber na hora o que fazer.",
+  ig_conta: "Deixamos a conta profissional configurada, com categoria, botões de contato e estatísticas ativos.",
+  ig_fixados: "Montamos os posts fixados que apresentam a empresa, mostram resultado e levam para o seu WhatsApp.",
+  ig_destaques: "Criamos e mantemos os destaques que respondem as dúvidas do cliente antes mesmo dele chamar.",
+  ig_prova: "Produzimos e publicamos resultados e depoimentos de clientes toda semana, com a autorização deles.",
+  google_perfil: "Otimizamos o seu Perfil da Empresa de ponta a ponta (categoria, fotos, horário, links e posts) para subir no Maps.",
+  avaliacoes: "Montamos o processo que traz avaliações novas toda semana e respondemos cada uma, com o tom da sua marca.",
+  busca: "Trabalhamos perfil, avaliações e conteúdo local para levar a empresa ao top 3 do Maps na sua cidade.",
+  site: "Criamos (ou refazemos) o seu site rápido no celular, com serviços, prova, mapa e botões de WhatsApp e agenda.",
+  conexao: "Ligamos Instagram, Google e site num caminho único até o seu WhatsApp, sem cliente se perdendo no meio.",
+  tiktok: "Adaptamos os seus Reels para o TikTok e cuidamos da frequência, sem trabalho extra para você.",
+  atendimento: "Configuramos o WhatsApp Business com respostas rápidas e agendamento online, e rodamos anúncios de mensagem para quem está perto.",
+};
+
+export const ROTULOS_RESPOSTAS: Record<string, Record<string, string>> = {
+  tem_google: { link: "Informou o link do perfil", nao_sei: "Não sabia o link", nao: "Diz que não tem perfil" },
+  origem_clientes: { indicacao: "Indicação de outros clientes", instagram: "Instagram", google: "Google e Google Maps", passagem: "Pessoas que passam na frente", anuncios: "Anúncios pagos" },
+  agendamento: { whatsapp: "WhatsApp, um a um", telefone: "Telefone", sistema: "Sistema de agendamento online", presencial: "Só presencialmente" },
+  responde_avaliacoes: { sempre: "Sempre", as_vezes: "Às vezes", nunca: "Nunca", nao_sei: "Não sei" },
+  anuncios: { nao: "Não investe", parei: "Já investiu e parou", impulsiono: "Impulsiona posts", campanhas: "Campanhas estruturadas" },
+  mede_resultados: { sim: "Acompanha", mais_ou_menos: "Tem uma ideia", nao: "Não sabe" },
+  tempo_resposta: { "5min": "Até 5 minutos", "1h": "Até 1 hora", mesmo_dia: "No mesmo dia", demora: "Às vezes demora mais" },
+  investimento: { nada: "Nada por enquanto", impulsiono: "Só impulsiona posts", ate_500: "Até R$ 500", "500_2000": "R$ 500 a R$ 2 mil", mais_2000: "Mais de R$ 2 mil" },
+  faturamento: { ate_10k: "Até R$ 10 mil", "10_30k": "R$ 10 a 30 mil", "30_100k": "R$ 30 a 100 mil", "100k_mais": "Acima de R$ 100 mil" },
+  objetivo: { clientes: "Mais clientes novos", ticket: "Vender mais para cada cliente", fidelizar: "Cliente voltando mais vezes", organizar: "Atendimento organizado", marca: "Uma marca mais profissional" },
+};
+
+const FRASE: Record<string, Record<string, string>> = {
+  origem: { indicacao: "indicação de outros clientes", instagram: "Instagram", google: "Google e Google Maps", passagem: "pessoas que passam na frente", anuncios: "anúncios pagos" },
+  agenda: { whatsapp: "pelo WhatsApp, com você respondendo um a um", telefone: "por telefone", sistema: "por um sistema de agendamento online", presencial: "só presencialmente" },
+  tempo: { "5min": "em até 5 minutos", "1h": "em até 1 hora", mesmo_dia: "no mesmo dia", demora: "às vezes depois de mais de um dia" },
+  anuncios: { nao: "não investe", parei: "já investiu e parou", impulsiona: "impulsiona posts", impulsiono: "impulsiona posts", campanhas: "faz campanhas estruturadas" },
+  mede: { sim: "acompanha os números", mais_ou_menos: "tem uma ideia, mas não mede", nao: "ainda não sabe" },
+  investe: { nada: "ainda não investe em marketing", impulsiono: "só impulsiona posts de vez em quando", ate_500: "investe até R$ 500 por mês", "500_2000": "investe de R$ 500 a R$ 2 mil por mês", mais_2000: "investe mais de R$ 2 mil por mês" },
+};
+const ROTULO: Record<Faixa, string> = { bom: "Bom", razoavel: "Razoável", atencao: "Atenção", ruim: "Ruim", cinza: "Não analisado" };
+export const faixaDe = (n: number | null): Faixa => n === null ? "cinza" : n >= 8 ? "bom" : n >= 6 ? "razoavel" : n >= 4 ? "atencao" : "ruim";
+
+// pesos na nota geral
+const PESO: Record<string, number> = {
+  google_perfil: 1.4, avaliacoes: 1.4, busca: 1.2, site: 1.4, conexao: 0.8, atendimento: 1.0, tiktok: 0.5,
+  ig_frequencia: 0.6, ig_formatos: 0.5, ig_engajamento: 0.5, ig_legendas: 0.4, ig_link: 0.5, ig_bio: 0.4,
+  ig_conta: 0.3, ig_fixados: 0.3, ig_destaques: 0.3, ig_prova: 0.4, instagram: 1.5,
+};
+const ORDEM_PRAZO: Record<Prazo, number> = { "Hoje": 0, "Esta semana": 1, "7 dias": 2, "15 dias": 3, "Mensal": 4 };
+
+const fmt = (n: number | null | undefined) => (n === null || n === undefined ? "–" : Number(n).toLocaleString("pt-BR"));
+const dec = (n: number | null | undefined, c = 1) => (n === null || n === undefined ? "–" : Number(n).toLocaleString("pt-BR", { minimumFractionDigits: c, maximumFractionDigits: c }));
+const pl = (n: number, um: string, varios: string) => `${fmt(n)} ${n === 1 ? um : varios}`;
+const vb = (n: number, um: string, varios: string) => (n === 1 ? um : varios);
+const clamp10 = (n: number) => Math.max(0, Math.min(10, Math.round(n)));
+const juntar = (xs: string[]) => xs.length <= 1 ? (xs[0] || "") : `${xs.slice(0, -1).join(", ")} e ${xs[xs.length - 1]}`;
+const minus = (n: string) => (/^(Instagram|TikTok|Google)/.test(n) ? n : n.charAt(0).toLowerCase() + n.slice(1));
+const sem = (s: string) => s.replace(/\s+/g, " ").trim();
+
+export function auditar(d: any, respostas: Record<string, string>, ctx: { negocio: string; segmento: string; cidade: string }) {
+  const areas: Area[] = [];
+  const acoes: Acao[] = [];
+  const area = (a: Omit<Area, "faixa" | "rotulo">) => {
+    const f = faixaDe(a.nota);
+    areas.push({ ...a, encontrei: sem(a.encontrei), fazer: sem(a.fazer), faixa: f, rotulo: ROTULO[f] });
+  };
+  const acao = (a: Acao) => acoes.push(a);
+
+  const ig = d.instagram ?? {};
+  const tt = d.tiktok ?? {};
+  const g = d.google ?? {};
+  const c = d.concorrentes ?? {};
+  const s = d.site ?? {};
+  const concs: any[] = Array.isArray(c.concorrentes) ? c.concorrentes : [];
+  const mediaAvalConc = concs.length ? concs.reduce((a, x) => a + (x.avaliacoes || 0), 0) / concs.length : null;
+  const concComSite = concs.filter((x) => x.tem_site).length;
+  const cidadeCurta = ctx.cidade.split(/[-,/]/)[0].trim();
+
+  // ======================= INSTAGRAM =======================
+  if (ig.pulado) {
+    area({ chave: "instagram", grupo: "instagram", nome: "Instagram", nota: 0,
+      encontrei: "Você informou que não tem Instagram. No Brasil, é o primeiro lugar onde muita gente confere uma empresa local antes de chamar.",
+      fazer: `Criar um perfil profissional com o nome "${ctx.negocio}", a cidade na bio e um link direto para o WhatsApp.` });
+    acao({ titulo: "Criar o Instagram profissional da empresa", motivo: "Sem perfil, quem pesquisa você não encontra fotos, preços nem prova do seu trabalho.", prioridade: "Alta", prazo: "7 dias", peso: 70, area: "instagram" });
+  } else if (ig.falhou) {
+    // fica de fora da nota
+  } else if (!ig.encontrado) {
+    area({ chave: "instagram", grupo: "instagram", nome: "Instagram", nota: 0,
+      encontrei: "Não encontramos o perfil informado. Confira se o @ está certo ou se a conta foi desativada.",
+      fazer: "Confirmar o @ correto e refazer o Diagnóstico MK para avaliar o Instagram." });
+  } else if (ig.privado) {
+    area({ chave: "instagram", grupo: "instagram", nome: "Instagram", nota: 1,
+      encontrei: `O perfil @${ig.username} está privado: clientes novos não conseguem ver o seu trabalho antes de seguir.`,
+      fazer: "Mudar para conta pública e profissional nas configurações do Instagram." });
+    acao({ titulo: "Deixar o Instagram público e profissional", motivo: "Perfil privado esconde o seu trabalho justamente de quem ainda não é cliente.", prioridade: "Alta", prazo: "Hoje", peso: 80, area: "instagram" });
+  } else {
+    // ---- Frequência
+    {
+      const p30 = ig.posts_30d ?? 0, p7 = ig.posts_7d ?? 0, ult = ig.ultimo_post_dias;
+      let nota = p30 >= 12 ? 10 : p30 >= 8 ? 8 : p30 >= 5 ? 6 : p30 >= 3 ? 5 : p30 >= 1 ? 3 : 1;
+      if (ult !== null && ult > 60) nota = 0;
+      area({ chave: "ig_frequencia", grupo: "instagram", nome: "Frequência", nota,
+        encontrei: `${pl(p30, "post", "posts")} nos últimos 30 dias (${p7} na última semana).` +
+          (ult !== null ? ` O último foi em ${ig.ultimo_post_data} (há ${pl(ult, "dia", "dias")}).` : "") +
+          (p30 === 0 ? " Para quem chega agora, o perfil parece parado." : ""),
+        fazer: nota >= 8 ? "Manter pelo menos 3 posts por semana em dias fixos, planejando o mês de uma vez."
+          : "Chegar a 3 posts por semana em dias fixos (cerca de 12 por mês), planejando e gravando o conteúdo do mês de uma vez." });
+      if (p30 < 8) acao({ titulo: "Postar 3 vezes por semana em dias fixos", motivo: `Foram ${pl(p30, "post", "posts")} nos últimos 30 dias; perfil pouco ativo passa a impressão de empresa parada.`, prioridade: p30 < 4 ? "Alta" : "Média", prazo: "Esta semana", peso: p30 < 4 ? 66 : 45, area: "ig_frequencia" });
+    }
+    // ---- Mix de formatos
+    {
+      const n = ig.posts_analisados || 0, r = ig.reels || 0;
+      const pct = n ? (r / n) * 100 : 0;
+      let nota = pct >= 40 ? 9 : pct >= 25 ? 7 : pct >= 10 ? 5 : r > 0 ? 4 : 2;
+      if (r > 0 && ig.ultimo_reels_dias !== null && ig.ultimo_reels_dias > 30) nota -= 1;
+      const razao = ig.media_views_reels && ig.seguidores ? ig.media_views_reels / ig.seguidores : null;
+      area({ chave: "ig_formatos", grupo: "instagram", nome: "Mix de formatos", nota: clamp10(nota),
+        encontrei: `Nos últimos ${n} posts: ${pl(r, "Reels", "Reels")}, ${pl(ig.carrosseis || 0, "carrossel", "carrosséis")} e ${pl(ig.fotos || 0, "foto", "fotos")}.` +
+          (r ? ` O último Reels é de ${ig.ultimo_reels_data} (há ${pl(ig.ultimo_reels_dias ?? 0, "dia", "dias")}).` : " Nenhum Reels entre os posts recentes.") +
+          (ig.media_views_reels ? ` Os Reels tiveram em média ${fmt(ig.media_views_reels)} reproduções${razao ? `, ${dec(razao)} vezes o número de seguidores` : ""}.` : ""),
+        fazer: pct < 40
+          ? "Transformar 2 dos 3 posts da semana em Reels curtos (até 30 segundos), com rosto, legenda na tela e o assunto dito nos 2 primeiros segundos: é o formato que mais alcança gente nova da sua cidade."
+          : "Manter os Reels e testar ganchos diferentes nos 2 primeiros segundos, repetindo o tema do Reels que mais alcançou." });
+      if (pct < 25) acao({ titulo: "Publicar 2 Reels por semana", motivo: r ? `Só ${r} dos ${n} posts recentes são Reels; ${ig.media_views_reels ? `eles alcançam em média ${fmt(ig.media_views_reels)} pessoas.` : "é o formato que mais alcança quem ainda não te segue."}` : "Nenhum Reels recente; é o formato que mais alcança quem ainda não te segue.", prioridade: "Alta", prazo: "Esta semana", peso: 62, area: "ig_formatos" });
+      if (ig.reels_mais_visto && ig.reels_mais_visto.views > 0 && ig.fixados !== null && ig.fixados !== undefined && ig.fixados < 3) {
+        acao({ titulo: `Fixar o Reels mais visto${ig.reels_mais_visto.legenda ? ` ("${ig.reels_mais_visto.legenda.slice(0, 40)}${ig.reels_mais_visto.legenda.length > 40 ? "…" : ""}")` : ""}`, motivo: `Ele teve ${fmt(ig.reels_mais_visto.views)} reproduções e ainda há vaga livre nos fixados.`, prioridade: "Média", prazo: "Hoje", peso: 30, area: "ig_fixados" });
+      }
+    }
+    // ---- Engajamento
+    {
+      const e = ig.engajamento_pct;
+      const nota = e === null ? 5 : e >= 3 ? 9 : e >= 1.5 ? 7 : e >= 0.8 ? 5 : e >= 0.3 ? 4 : 2;
+      area({ chave: "ig_engajamento", grupo: "instagram", nome: "Engajamento", nota,
+        encontrei: `Média de ${dec(ig.media_interacoes)} interações (curtidas e comentários) nos ${ig.posts_media_considerados} posts mais recentes` +
+          (e !== null ? `, o equivalente a ${dec(e)}% dos seguidores.` : ".") +
+          ` ${ig.posts_sem_comentario} deles não tiveram nenhum comentário; o máximo num post foi ${pl(ig.max_comentarios, "comentário", "comentários")}.`,
+        fazer: "Terminar 1 de cada 3 posts com uma pergunta ou com \"comente QUERO\", responder todos os comentários na primeira hora e voltar aos Reels." });
+      if (nota < 6) acao({ titulo: "Puxar conversa nos posts com pergunta ou \"comente QUERO\"", motivo: `A média é de ${dec(ig.media_interacoes)} interações por post e ${ig.posts_sem_comentario} dos últimos ${ig.posts_media_considerados} ficaram sem comentário.`, prioridade: "Média", prazo: "Esta semana", peso: 40, area: "ig_engajamento" });
+    }
+    // ---- Legendas e chamadas
+    {
+      const n = ig.posts_analisados || 0, cta = ig.posts_com_cta || 0;
+      const pct = n ? (cta / n) * 100 : 0;
+      let nota = pct >= 60 ? 8 : pct >= 40 ? 7 : pct >= 20 ? 5 : 3;
+      if ((ig.legenda_media ?? 0) < 60) nota -= 1;
+      if ((ig.hashtags_media ?? 0) > 15) nota -= 1;
+      area({ chave: "ig_legendas", grupo: "instagram", nome: "Legendas e chamadas", nota: clamp10(nota),
+        encontrei: `${cta} dos ${n} posts recentes ${vb(cta, "termina", "terminam")} com uma chamada para ação (agendar, chamar no WhatsApp, link da bio, comentar). Legenda média de ${fmt(ig.legenda_media)} caracteres e ${dec(ig.hashtags_media)} hashtags por post.`,
+        fazer: pct < 60
+          ? "Fechar toda legenda com uma única chamada clara, como \"agende pelo link da bio\" ou \"chame no WhatsApp\". Uma chamada só, no final."
+          : "Manter a chamada no final e variar o formato: pergunta, \"comente\" ou link da bio." });
+      if (pct < 40) acao({ titulo: "Colocar uma chamada para ação no fim de toda legenda", motivo: `Só ${cta} dos ${n} posts recentes ${vb(cta, "diz", "dizem")} ao cliente o que fazer depois de ler.`, prioridade: "Média", prazo: "Esta semana", peso: 38, area: "ig_legendas" });
+    }
+    // ---- Link da bio
+    {
+      const t = ig.link_tipo;
+      const nota = !ig.link_bio ? 2 : t === "agendamento" ? 9 : t === "whatsapp" ? 8 : t === "site" ? 7 : t === "link_bio" ? 6 : 4;
+      const titulo = ig.link_titulo ? ` Título do link: "${ig.link_titulo}".` : "";
+      area({ chave: "ig_link", grupo: "instagram", nome: "Link da bio", nota,
+        encontrei: !ig.link_bio ? "O perfil não tem link na bio: quem gosta do seu trabalho não tem um caminho direto para agendar ou chamar."
+          : t === "link_bio" ? `O link da bio é um agregador de links (${ig.link_bio}): o cliente precisa de um clique a mais para chegar ao WhatsApp ou ao agendamento.${titulo}`
+          : t === "whatsapp" ? `O link da bio leva direto para o WhatsApp (${ig.link_bio}).${titulo}`
+          : t === "agendamento" ? `O link da bio leva direto para o agendamento online (${ig.link_bio}).${titulo}`
+          : `O link da bio leva para ${ig.link_bio}.${titulo}`,
+        fazer: !ig.link_bio ? "Colocar na bio um link direto para o WhatsApp com mensagem pronta (wa.me/55DDDnúmero?text=...) ou para a página de agendamento."
+          : t === "link_bio" ? "Trocar o agregador por um link direto para o WhatsApp ou para o agendamento. Cada clique a mais perde gente."
+          : t === "site" ? "Conferir se o link leva direto para agendar ou falar no WhatsApp, e não só para a página inicial. Trocar o título do link por algo como \"Agende seu horário\"."
+          : "Manter o link direto e usar um título claro, como \"Agende seu horário\"." });
+      if (!ig.link_bio) acao({ titulo: "Colocar um link direto para o WhatsApp na bio do Instagram", motivo: "Hoje não há link: quem quer agendar precisa procurar o seu contato.", prioridade: "Alta", prazo: "Hoje", peso: 76, area: "ig_link" });
+      else if (t === "link_bio") acao({ titulo: "Trocar o agregador de links da bio por um link direto para agendar", motivo: "Cada clique a mais entre o interesse e o WhatsApp faz cliente desistir.", prioridade: "Alta", prazo: "Hoje", peso: 58, area: "ig_link" });
+    }
+    // ---- Nome e bio
+    {
+      const bio: string = ig.bio || "";
+      const nomeCampo: string = ig.nome || "";
+      const temCta = /(agend|chame|chama|whats|link|↓|👇|reserv|pe[cç]a|clique|or[cç]amento)/i.test(bio);
+      const temCidade = cidadeCurta.length > 2 && new RegExp(cidadeCurta.normalize("NFD").replace(/[̀-ͯ]/g, ""), "i").test((bio + " " + nomeCampo).normalize("NFD").replace(/[̀-ͯ]/g, ""));
+      const seg0 = ctx.segmento.split(" ")[0].normalize("NFD").replace(/[̀-ͯ]/g, "");
+      const nomeComPalavra = seg0.length > 3 && new RegExp(seg0, "i").test(nomeCampo.normalize("NFD").replace(/[̀-ͯ]/g, ""));
+      let nota = 3 + (bio.length >= 60 ? 2 : bio.length >= 20 ? 1 : 0) + (temCta ? 2 : 0) + (temCidade ? 2 : 0) + (nomeComPalavra ? 1 : 0);
+      nota = clamp10(nota);
+      const faltas = [!temCidade && "a cidade", !temCta && "uma chamada para agendar", bio.length < 60 && "o que você faz e para quem"].filter(Boolean) as string[];
+      area({ chave: "ig_bio", grupo: "instagram", nome: "Nome e bio", nota,
+        encontrei: (bio ? `Bio atual: "${bio.replace(/\n+/g, " / ").slice(0, 160)}${bio.length > 160 ? "…" : ""}".` : "A bio está vazia.") +
+          (faltas.length ? ` Falta ${juntar(faltas)}.` : " Ela diz o que você faz, onde e como chamar.") +
+          (nomeComPalavra ? "" : ` O campo nome ("${nomeCampo || ig.username}") não tem a palavra "${ctx.segmento.toLowerCase()}", que é o que as pessoas digitam na busca do Instagram.`),
+        fazer: `Nome: "${ctx.negocio} | ${ctx.segmento} em ${cidadeCurta}". Na bio: o que você faz, para quem, a cidade e uma chamada como "Agende pelo link ↓".` });
+      if (nota < 7) acao({ titulo: "Reescrever nome e bio com segmento, cidade e chamada para agendar", motivo: faltas.length ? `Hoje falta ${juntar(faltas)}.` : "O nome não ajuda a ser encontrado na busca do Instagram.", prioridade: "Média", prazo: "7 dias", peso: 34, area: "ig_bio" });
+    }
+    // ---- Conta e contato
+    {
+      const nota = ig.conta_comercial ? (ig.categoria ? 8 : 6) : 3;
+      area({ chave: "ig_conta", grupo: "instagram", nome: "Conta e contato", nota,
+        encontrei: ig.conta_comercial
+          ? `Conta profissional${ig.categoria ? `, categoria "${ig.categoria}"` : ", mas sem categoria aparecendo"}. Seguindo ${fmt(ig.seguindo)} e com ${fmt(ig.posts_total)} posts no total.`
+          : "A conta aparece como pessoal: sem categoria, sem botões de contato e sem as estatísticas do Instagram.",
+        fazer: ig.conta_comercial ? "Conferir no app se os botões de WhatsApp, ligar e e-mail estão ativos embaixo da bio." : "Mudar para conta profissional (Configurações > Tipo de conta) e ativar os botões de WhatsApp e ligar." });
+      if (!ig.conta_comercial) acao({ titulo: "Mudar o Instagram para conta profissional", motivo: "Libera os botões de contato, a categoria e as estatísticas de alcance.", prioridade: "Alta", prazo: "Hoje", peso: 55, area: "ig_conta" });
+    }
+    // ---- Posts fixados
+    if (ig.fixados !== null && ig.fixados !== undefined) {
+      const f = ig.fixados;
+      const nota = f >= 3 ? 9 : f === 2 ? 7 : f === 1 ? 5 : 3;
+      area({ chave: "ig_fixados", grupo: "instagram", nome: "Posts fixados", nota,
+        encontrei: f ? `${pl(f, "post fixado", "posts fixados")} no topo do perfil${f < 3 ? `; ${3 - f === 1 ? "sobra 1 vaga" : `sobram ${3 - f} vagas`}` : ""}.` : "Nenhum post fixado: quem visita o perfil vê só os últimos posts, não os melhores.",
+        fazer: "Fixar 3 posts: um que explica o que você faz e para quem, um com resultado ou depoimento de cliente e o Reels com mais alcance." });
+      if (f < 2) acao({ titulo: "Fixar 3 posts que vendem: apresentação, resultado e o Reels mais visto", motivo: "Os fixados são a primeira coisa que um cliente novo vê no perfil.", prioridade: "Média", prazo: "Hoje", peso: 32, area: "ig_fixados" });
+    }
+    // ---- Destaques
+    {
+      const h = ig.destaques;
+      if (h !== null && h !== undefined) {
+        const nota = h >= 5 ? 8 : h >= 3 ? 7 : h >= 1 ? 5 : 3;
+        area({ chave: "ig_destaques", grupo: "instagram", nome: "Destaques", nota,
+          encontrei: h ? `O perfil tem ${pl(h, "destaque", "destaques")}.` : "O perfil não tem destaques: os stories somem em 24 horas e não ficam como vitrine.",
+          fazer: "Organizar os destaques em: Serviços e preços, Resultados, Depoimentos, Como agendar e Onde fica." });
+        if (h < 3) acao({ titulo: "Criar os destaques Serviços, Resultados, Depoimentos e Como agendar", motivo: h ? `Hoje são ${h}; os destaques respondem as dúvidas antes da conversa.` : "Hoje não há nenhum; os destaques respondem as dúvidas antes da conversa.", prioridade: "Média", prazo: "15 dias", peso: 24, area: "ig_destaques" });
+      }
+    }
+    // ---- Prova e resultados
+    {
+      const pv = ig.posts_com_prova || 0, n = ig.posts_analisados || 0;
+      const nota = pv >= 4 ? 8 : pv >= 2 ? 6 : pv === 1 ? 5 : 3;
+      area({ chave: "ig_prova", grupo: "instagram", nome: "Prova e resultados", nota,
+        encontrei: `${pv} dos ${n} posts recentes ${vb(pv, "fala", "falam")} de resultado, depoimento ou cliente atendido.` + (pv === 0 ? " O perfil mostra o serviço, mas não a prova de que ele funciona." : ""),
+        fazer: "Publicar 1 prova por semana: antes e depois, depoimento em vídeo ou print de avaliação do Google, sempre com autorização do cliente." });
+      if (pv < 2) acao({ titulo: "Publicar 1 resultado ou depoimento de cliente por semana", motivo: `Só ${pv} dos ${n} posts recentes ${vb(pv, "mostra", "mostram")} prova; é o que convence quem ainda não te conhece.`, prioridade: pv === 0 ? "Alta" : "Média", prazo: "7 dias", peso: pv === 0 ? 50 : 36, area: "ig_prova" });
+    }
+  }
+
+  // ======================= GOOGLE =======================
+  if (!g.falhou) {
+    if (!g.encontrado) {
+      area({ chave: "google_perfil", grupo: "google", nome: "Perfil no Google", nota: 0,
+        encontrei: `${respostas.tem_google === "nao" ? "Você marcou que a empresa ainda não tem perfil, e" : `Procuramos "${ctx.negocio}" em ${ctx.cidade} e`} não encontramos um Perfil da Empresa no Google. Quem busca o seu serviço no Google e no Maps não vê você.`,
+        fazer: "Criar o Perfil da Empresa no Google (business.google.com), verificar, escolher a categoria certa e completar horário, telefone, fotos e link do WhatsApp." });
+      acao({ titulo: "Criar e verificar o Perfil da Empresa no Google", motivo: "Sem perfil, a empresa não aparece no Google Maps nem nas buscas \"perto de mim\".", prioridade: "Alta", prazo: "Hoje", peso: 100, area: "google_perfil" });
+    } else {
+      // ---- Perfil
+      {
+        const faltas: string[] = [];
+        let nota = 3;
+        if (g.reivindicado === true) nota += 2; else if (g.reivindicado === null) nota += 1; else faltas.push("reivindicar o perfil");
+        if (g.site) nota += 1; else faltas.push("link do site ou do WhatsApp");
+        if (g.telefone) nota += 1; else faltas.push("telefone");
+        if (g.tem_horario) nota += 1; else if (g.tem_horario === false) faltas.push("horário de funcionamento");
+        if (g.fotos !== null && g.fotos !== undefined) { nota += g.fotos >= 10 ? 2 : g.fotos >= 3 ? 1 : 0; if (g.fotos < 10) faltas.push(`fotos (são ${g.fotos})`); } else nota += 1;
+        if (g.fechado) nota = 1;
+        area({ chave: "google_perfil", grupo: "google", nome: "Perfil no Google", nota: clamp10(nota),
+          encontrei: (respostas.tem_google === "nao" ? `Você marcou que não tem perfil, mas o Google já mostra um com o nome da empresa${g.reivindicado === false ? ", ainda sem dono" : ""}. ` : "") +
+            `Encontramos "${g.titulo}"${g.categoria ? ` na categoria "${g.categoria}"` : ""}. ` +
+            (g.reivindicado === false ? "O Google mostra o aviso \"É o proprietário desta empresa?\": o perfil não foi reivindicado. " : g.reivindicado ? "O perfil está reivindicado pelo dono. " : "") +
+            `${g.fotos !== null && g.fotos !== undefined ? `${pl(g.fotos, "foto", "fotos")} no perfil; ` : ""}horário ${g.tem_horario ? "preenchido" : "não informado"}; telefone ${g.telefone ? "cadastrado" : "não cadastrado"}; site ${g.site ? `ligado (${g.site.replace(/^https?:\/\//, "").replace(/\/$/, "")})` : "não ligado"}.` +
+            (g.categorias?.length > 1 ? ` Categorias listadas: ${g.categorias.slice(0, 5).join(", ")}.` : "") +
+            (g.fechado ? " O Google mostra a empresa como fechada." : ""),
+          fazer: faltas.length ? `Completar no Perfil da Empresa: ${juntar(faltas)}. Depois, postar 1 novidade por semana no perfil (pode reaproveitar os posts do Instagram).`
+            : "Manter o perfil vivo: 1 post por semana, fotos novas todo mês e responder perguntas e avaliações." });
+        if (g.fechado) acao({ titulo: "Corrigir o status de \"fechado\" no Google", motivo: "O Google está mostrando a empresa como fechada para quem pesquisa.", prioridade: "Alta", prazo: "Hoje", peso: 100, area: "google_perfil" });
+        if (g.reivindicado === false) acao({ titulo: "Reivindicar o Perfil da Empresa no Google", motivo: "Sem reivindicar, você não controla fotos, horário e respostas, e qualquer pessoa pode sugerir alterações.", prioridade: "Alta", prazo: "Hoje", peso: 85, area: "google_perfil" });
+        if (!g.site) acao({ titulo: "Ligar o site ou o WhatsApp ao Perfil do Google", motivo: "Quem te encontra no Maps não tem para onde clicar além de ligar.", prioridade: "Alta", prazo: "Hoje", peso: 60, area: "google_perfil" });
+        if ((g.fotos ?? 99) < 10) acao({ titulo: "Subir de 10 a 15 fotos no Perfil do Google", motivo: `Hoje são ${pl(g.fotos ?? 0, "foto", "fotos")} no perfil; fachada, ambiente, equipe e trabalhos prontos fazem o cliente escolher você no Maps.`, prioridade: "Média", prazo: "7 dias", peso: 40, area: "google_perfil" });
+      }
+      // ---- Avaliações
+      {
+        const n = typeof g.nota === "number" ? g.nota : null;
+        let nota = n === null ? 0 : n >= 4.7 ? 4 : n >= 4.5 ? 3.5 : n >= 4.2 ? 3 : n >= 4 ? 2 : 1;
+        const rel = mediaAvalConc ? g.avaliacoes / Math.max(1, mediaAvalConc) : null;
+        nota += rel !== null ? (rel >= 1 ? 3 : rel >= 0.6 ? 2 : rel >= 0.3 ? 1 : 0) : (g.avaliacoes >= 100 ? 3 : g.avaliacoes >= 40 ? 2 : g.avaliacoes >= 15 ? 1 : 0);
+        const ult = g.ultima_avaliacao_dias;
+        nota += ult === null ? 0 : ult <= 14 ? 1.5 : ult <= 45 ? 1 : 0;
+        const tr = g.taxa_resposta_pct;
+        nota += tr === null ? 0.5 : tr >= 80 ? 1.5 : tr >= 40 ? 0.8 : 0;
+        const vezes = mediaAvalConc && g.avaliacoes > 0 ? mediaAvalConc / g.avaliacoes : null;
+        area({ chave: "avaliacoes", grupo: "google", nome: "Avaliações", nota: clamp10(nota),
+          encontrei: (n !== null && g.avaliacoes ? `Nota ${dec(n)} com ${pl(g.avaliacoes, "avaliação", "avaliações")}. ` : "Ainda sem avaliações no Google. ") +
+            (mediaAvalConc ? (vezes && vezes >= 1.5 ? `Os concorrentes da busca têm em média ${fmt(Math.round(mediaAvalConc))}, ${dec(vezes)} vezes mais. ` : `A média dos concorrentes da busca é ${fmt(Math.round(mediaAvalConc))}. `) : "") +
+            (ult !== null ? `A última é de ${g.ultima_avaliacao_data} (há ${pl(ult, "dia", "dias")})` : "") +
+            (tr !== null ? ` e ${tr}% das ${g.avaliacoes_analisadas} mais recentes têm resposta sua.` : ".") +
+            (g.negativas_sem_resposta ? ` ${pl(g.negativas_sem_resposta, "avaliação de até 3 estrelas está", "avaliações de até 3 estrelas estão")} sem resposta.` : "") +
+            (respostas.responde_avaliacoes === "sempre" && tr !== null && tr < 50 ? " Você marcou que sempre responde, mas a maioria está sem resposta." : ""),
+          fazer: "Pedir avaliação a todo cliente atendido, mandando o link direto no WhatsApp logo depois do atendimento, e responder todas as avaliações, começando pelas negativas." });
+        if (g.negativas_sem_resposta > 0) acao({ titulo: "Responder as avaliações negativas sem resposta", motivo: `${pl(g.negativas_sem_resposta, "crítica recente fica", "críticas recentes ficam")} à vista de todo cliente novo; uma boa resposta mostra cuidado.`, prioridade: "Alta", prazo: "Hoje", peso: 72, area: "avaliacoes" });
+        if ((rel !== null && rel < 0.6) || g.avaliacoes < 20) acao({ titulo: "Pedir avaliação no Google a todo cliente atendido", motivo: mediaAvalConc ? `São ${fmt(g.avaliacoes)} avaliações contra ${fmt(Math.round(mediaAvalConc))} em média dos concorrentes; volume de avaliações pesa na posição do Maps.` : `São ${fmt(g.avaliacoes)} avaliações; volume pesa na posição do Maps e na confiança.`, prioridade: "Alta", prazo: "Esta semana", peso: 70, area: "avaliacoes" });
+        if (ult !== null && ult > 30 && !((rel !== null && rel < 0.6) || g.avaliacoes < 20)) acao({ titulo: "Voltar a receber avaliações toda semana", motivo: `A última avaliação é de ${pl(ult, "dia", "dias")} atrás; avaliações paradas passam a impressão de movimento fraco.`, prioridade: "Média", prazo: "Esta semana", peso: 46, area: "avaliacoes" });
+        if (tr !== null && tr < 50 && !g.negativas_sem_resposta) acao({ titulo: "Responder todas as avaliações do Google", motivo: `Só ${tr}% das avaliações recentes têm resposta.`, prioridade: "Média", prazo: "Esta semana", peso: 42, area: "avaliacoes" });
+        if (n !== null && n < 4 && g.avaliacoes > 0) acao({ titulo: "Recuperar a nota do Google acima de 4 estrelas", motivo: `A nota é ${dec(n)}; a maioria dos consumidores descarta empresas abaixo de 4.`, prioridade: "Alta", prazo: "15 dias", peso: 88, area: "avaliacoes" });
+      }
+      // ---- Posição na busca
+      if (!c.falhou && c.total_listados) {
+        const pos = c.posicao_negocio;
+        const nota = pos === 1 ? 10 : pos === 2 ? 9 : pos === 3 ? 8 : pos && pos <= 5 ? 6 : pos ? 4 : 2;
+        const top = concs.slice(0, 3).map((x) => `${x.titulo} (${x.nota ? dec(x.nota) : "sem nota"}, ${pl(x.avaliacoes, "avaliação", "avaliações")})`);
+        area({ chave: "busca", grupo: "google", nome: "Posição no Google Maps", nota,
+          encontrei: (pos ? `Na busca "${ctx.segmento.toLowerCase()}" em ${ctx.cidade}, você aparece em ${pos}º.` : `Na busca "${ctx.segmento.toLowerCase()}" em ${ctx.cidade}, você não aparece entre os ${c.total_listados} primeiros.`) +
+            (top.length ? ` À sua frente ou ao seu lado estão ${juntar(top)}.` : "") +
+            (concs.length ? ` ${concComSite} de ${concs.length} concorrentes têm site ligado ao perfil.` : ""),
+          fazer: "Os três fatores que você controla para subir no Maps: perfil completo com a categoria certa, avaliações novas toda semana e posts frequentes no Perfil da Empresa." });
+        if (!pos || pos > 3) acao({ titulo: `Entrar no top 3 do Google Maps para "${ctx.segmento.toLowerCase()}" em ${cidadeCurta}`, motivo: pos ? `Hoje você está em ${pos}º; a maior parte dos cliques fica com os 3 primeiros.` : "Hoje você não aparece entre os primeiros; a maior parte dos cliques fica com os 3 primeiros.", prioridade: "Média", prazo: "Mensal", peso: 44, area: "busca" });
+      }
+    }
+  }
+
+  // ======================= SITE =======================
+  {
+    if (!s.tem_site) {
+      const como = s.tipo === "link_bio" ? "um agregador de links" : s.tipo === "whatsapp" ? "só um link de WhatsApp" : s.tipo === "rede_social" ? "só as redes sociais" : null;
+      area({ chave: "site", grupo: "site", nome: "Site", nota: s.tipo === "link_bio" ? 2 : 1,
+        encontrei: `Não encontramos um site próprio${como ? `: hoje você usa ${como}` : ""}. Quem te encontra no Google não tem uma página oficial com serviços, preços, fotos, localização e botão de agendar.` +
+          (concs.length ? ` ${concComSite} de ${concs.length} concorrentes da busca têm site.` : ""),
+        fazer: "Ter uma página própria, rápida no celular, com serviços, preços, fotos, mapa e botão de WhatsApp e de agendamento. É o que confirma a empresa para o Google e para as IAs que recomendam empresas." });
+      acao({ titulo: "Criar um site próprio com botão de WhatsApp e agendamento", motivo: concs.length ? `${concComSite} de ${concs.length} concorrentes da busca já têm; sem site, você depende só do Instagram e do Maps.` : "Sem site, você depende só do Instagram e do Maps para ser encontrado.", prioridade: "Alta", prazo: "15 dias", peso: 82, area: "site" });
+    } else if (s.online === false) {
+      area({ chave: "site", grupo: "site", nome: "Site", nota: 1,
+        encontrei: `Tentamos abrir ${s.url} e a página não carregou${s.status_http ? ` (erro ${s.status_http})` : ""}. Todo cliente que clicar vai embora.`,
+        fazer: "Verificar hospedagem e domínio hoje e, se o site estiver desatualizado, refazer uma página simples e rápida." });
+      acao({ titulo: "Colocar o site de volta no ar", motivo: "A página não abriu no teste; todo clique do Google e do Instagram está sendo perdido.", prioridade: "Alta", prazo: "Hoje", peso: 95, area: "site" });
+    } else {
+      let nota = 3 + (s.https ? 1 : 0) + (s.mobile ? 1.5 : 0) + (s.whatsapp ? 1.5 : 0) + (s.agendamento ? 1 : 0) + (s.sem_descricao === 0 ? 1 : 0) + (s.schema ? 0.5 : 0) + (s.analytics ? 0.5 : 0);
+      const ok: string[] = [], falta: string[] = [];
+      (s.https ? ok : falta).push(s.https ? "cadeado de segurança (HTTPS)" : "cadeado de segurança (HTTPS)");
+      (s.mobile ? ok : falta).push("versão para celular");
+      (s.whatsapp ? ok : falta).push("botão de WhatsApp");
+      (s.agendamento ? ok : falta).push("agendamento online");
+      (s.analytics ? ok : falta).push("medição de visitas (Google Analytics ou Pixel)");
+      area({ chave: "site", grupo: "site", nome: "Site", nota: clamp10(nota),
+        encontrei: `Analisamos ${pl(s.paginas, "página", "páginas")} de ${s.host || s.url}${s.origem && s.origem !== "informado" ? ` (link encontrado no ${s.origem})` : ""}. ` +
+          (ok.length ? `Tem ${juntar(ok)}. ` : "") + (falta.length ? `Não encontramos ${juntar(falta)}. ` : "") +
+          (s.sem_descricao ? `${pl(s.sem_descricao, "página está", "páginas estão")} sem descrição para o Google. ` : "Todas as páginas lidas têm descrição para o Google. ") +
+          (s.precos ? "" : "Não aparecem preços no texto. ") + (s.depoimentos ? "Há depoimentos ou avaliações no site." : "Não há depoimentos de clientes no texto lido."),
+        fazer: falta.length ? `Colocar ${juntar(falta.slice(0, 3))}${s.depoimentos ? "" : " e uma seção com 3 depoimentos de clientes"}.` : "Colocar depoimentos e as avaliações do Google na página inicial e testar a velocidade no PageSpeed Insights." });
+      if (!s.whatsapp) acao({ titulo: "Colocar botão de WhatsApp com mensagem pronta no site", motivo: "É no WhatsApp que o cliente quer falar; sem o botão, parte dos visitantes desiste.", prioridade: "Alta", prazo: "Hoje", peso: 64, area: "site" });
+      if (!s.mobile) acao({ titulo: "Adaptar o site para celular", motivo: "A maioria das buscas locais é feita no celular, e o site não tem versão adaptada.", prioridade: "Alta", prazo: "15 dias", peso: 60, area: "site" });
+      if (!s.https) acao({ titulo: "Ativar o HTTPS (cadeado) no site", motivo: "Sem ele, o navegador avisa o visitante que o site \"não é seguro\".", prioridade: "Média", prazo: "7 dias", peso: 44, area: "site" });
+      if (!s.analytics) acao({ titulo: "Instalar Google Analytics ou Pixel do Meta no site", motivo: "Sem medição, não dá para saber quantos clientes chegam pelo site.", prioridade: "Média", prazo: "7 dias", peso: 26, area: "site" });
+      if (!s.agendamento && respostas.agendamento !== "sistema") acao({ titulo: "Colocar agendamento online no site e na bio", motivo: "Quem pesquisa à noite ou no fim de semana quer marcar na hora, sem esperar resposta.", prioridade: "Média", prazo: "15 dias", peso: 30, area: "site" });
+    }
+  }
+
+  // ======================= CONEXÃO ENTRE OS CANAIS =======================
+  {
+    const itens: [boolean | null, string][] = [];
+    if (ig.encontrado) itens.push([!!ig.link_bio && ig.link_tipo !== "rede_social", "a bio do Instagram leva para o WhatsApp, o agendamento ou o site"]);
+    if (g.encontrado) itens.push([!!g.site, "o Perfil do Google leva para o site ou o WhatsApp"]);
+    if (s.tem_site && s.online !== false) {
+      itens.push([!!s.whatsapp, "o site leva para o WhatsApp"]);
+      if (ig.encontrado) itens.push([!!s.instagram, "o site leva para o Instagram"]);
+      itens.push([!!s.mapa, "o site mostra como chegar (mapa)"]);
+    }
+    if (g.encontrado && s.tem_site && g.site) {
+      const igual = (s.host || "") && g.site.includes(s.host);
+      itens.push([!!igual, "o Google aponta para o mesmo site informado"]);
+    }
+    if (itens.length >= 2) {
+      const okN = itens.filter(([v]) => v).length;
+      const nota = clamp10((okN / itens.length) * 10);
+      const ok = itens.filter(([v]) => v).map(([, t]) => t), falta = itens.filter(([v]) => !v).map(([, t]) => t);
+      area({ chave: "conexao", grupo: "site", nome: "Conexão entre os canais", nota,
+        encontrei: `${okN} de ${itens.length} ligações ${vb(okN, "funciona", "funcionam")}.` + (ok.length ? ` Funciona: ${juntar(ok)}.` : "") + (falta.length ? ` Falta: ${juntar(falta)}.` : ""),
+        fazer: falta.length ? `Fechar as ligações que faltam para o cliente não se perder no caminho: ${juntar(falta.slice(0, 3))}.` : "Manter os canais ligados e usar o mesmo link de WhatsApp com mensagem pronta em todos." });
+      if (nota < 6) acao({ titulo: "Ligar Instagram, Google e site entre si", motivo: `Só ${okN} de ${itens.length} ligações ${vb(okN, "funciona", "funcionam")}; o cliente se perde entre um canal e outro.`, prioridade: "Média", prazo: "7 dias", peso: 36, area: "conexao" });
+    }
+  }
+
+  // ======================= TIKTOK =======================
+  if (!tt.pulado && !tt.falhou) {
+    if (!tt.encontrado) {
+      area({ chave: "tiktok", grupo: "tiktok", nome: "TikTok", nota: 0, encontrei: "Não encontramos o perfil informado no TikTok.", fazer: "Confirmar o @ correto. Se o perfil existe, voltar a postar os mesmos Reels do Instagram por lá." });
+    } else {
+      const v = tt.videos_30d ?? 0;
+      let nota = v >= 12 ? 8 : v >= 8 ? 7 : v >= 4 ? 5 : v >= 1 ? 4 : 2;
+      if (tt.media_views && tt.seguidores && tt.media_views >= tt.seguidores) nota += 1;
+      area({ chave: "tiktok", grupo: "tiktok", nome: "TikTok", nota: clamp10(nota),
+        encontrei: `@${tt.username}: ${fmt(tt.seguidores)} seguidores, ${pl(v, "vídeo", "vídeos")} nos últimos 30 dias` + (tt.ultimo_video_dias !== null ? `, o último há ${pl(tt.ultimo_video_dias, "dia", "dias")}` : "") + `. Média de ${fmt(tt.media_views)} visualizações por vídeo (máximo de ${fmt(tt.max_views)}).`,
+        fazer: v < 8 ? "Reaproveitar os Reels do Instagram no TikTok, pelo menos 3 por semana: o alcance lá vem da frequência." : "Manter a frequência e repetir o formato dos vídeos que passaram da média." });
+      if (v < 4) acao({ titulo: "Postar no TikTok os mesmos Reels do Instagram", motivo: `Foram ${pl(v, "vídeo", "vídeos")} no último mês; reaproveitar custa pouco e alcança gente nova da cidade.`, prioridade: "Média", prazo: "Esta semana", peso: 22, area: "tiktok" });
+    }
+  }
+
+  // ======================= ATENDIMENTO (respostas do quiz) =======================
+  {
+    const tr = respostas.tempo_resposta, iv = respostas.investimento, or = respostas.origem_clientes;
+    const agendaOnline = !!s.agendamento || d.instagram?.link_tipo === "agendamento" || respostas.agendamento === "sistema";
+    let pts = 0;
+    pts += tr === "5min" ? 4.5 : tr === "1h" ? 3.3 : tr === "mesmo_dia" ? 1.8 : 0.6;
+    pts += iv === "mais_2000" ? 3 : iv === "500_2000" ? 2.6 : iv === "ate_500" ? 2 : iv === "impulsiono" ? 1.2 : 0.5;
+    pts += or === "indicacao" || or === "passagem" ? 0.8 : 2;
+    pts += agendaOnline ? 0.5 : 0;
+    const passos = [
+      (tr === "demora" || tr === "mesmo_dia") && "ativar saudação e respostas rápidas no WhatsApp Business para ninguém ficar sem resposta",
+      !agendaOnline && "oferecer um link de agendamento online",
+      (or === "indicacao" || or === "passagem") && "criar uma fonte de clientes que você controla, como Google bem posicionado ou anúncios de mensagem",
+      (iv === "nada" || iv === "impulsiono") && "separar uma verba pequena e fixa para anúncios de mensagem para quem está perto",
+      "perguntar a todo cliente novo \"como você nos conheceu?\" e anotar por 30 dias",
+    ].filter(Boolean) as string[];
+    area({ chave: "atendimento", grupo: "atendimento", nome: "Atendimento e captação", nota: clamp10(pts),
+      encontrei: `Pelas suas respostas, a maior parte dos clientes vem de ${FRASE.origem[or] || "um canal não informado"}; mensagens novas são respondidas ${FRASE.tempo[tr] || "num tempo não informado"}; e a empresa ${FRASE.investe[iv] || "não informou quanto investe em marketing"}.${agendaOnline ? "" : " Não encontramos agendamento online no site."}`,
+      fazer: passos.slice(0, 3).map((p, i) => (i === 0 ? p.charAt(0).toUpperCase() + p.slice(1) : p)).join("; ") + "." });
+    if (tr === "demora" || tr === "mesmo_dia") acao({ titulo: "Ativar resposta automática no WhatsApp Business", motivo: `Você responde ${FRASE.tempo[tr]}; quem pesquisa chama 2 ou 3 lugares e fecha com quem responde primeiro.`, prioridade: "Alta", prazo: "Esta semana", peso: tr === "demora" ? 60 : 48, area: "atendimento" });
+    if (iv === "impulsiono") acao({ titulo: "Trocar o \"impulsionar\" por anúncios de mensagem para o WhatsApp", motivo: "Impulsionar gasta verba com curtidas; anúncios de mensagem para quem está perto trazem conversa com quem quer comprar.", prioridade: "Média", prazo: "15 dias", peso: 28, area: "atendimento" });
+    if (iv === "nada" && (or === "indicacao" || or === "passagem")) acao({ titulo: "Testar anúncios de mensagem com verba pequena", motivo: `Hoje os clientes chegam por ${FRASE.origem[or]}, um canal que você não controla. Anúncio para quem está perto traz conversa no WhatsApp no mesmo dia.`, prioridade: "Média", prazo: "15 dias", peso: 26, area: "atendimento" });
+  }
+
+  // ======================= O QUE A MARANATA FAZ =======================
+  // troca o "passo a passo" por quem executa: a Maranata
+  for (const ar of areas) { if (ENTREGA[ar.chave]) ar.fazer = ENTREGA[ar.chave]; }
+  for (const ac of acoes) { ac.entrega = ENTREGA_ACAO.find(([re]) => re.test(ac.titulo))?.[1] ?? ENTREGA[ac.area]; }
+
+  // ======================= NOTA GERAL =======================
+  let soma = 0, pesos = 0;
+  for (const a of areas) {
+    if (a.nota === null) continue;
+    const p = PESO[a.chave] ?? 0.5;
+    soma += a.nota * p; pesos += p;
+  }
+  const notaGeral = pesos ? Math.round((soma / pesos) * 10) / 10 : 0;
+  const faixaGeral = faixaDe(notaGeral);
+  const veredito = { bom: "Presença forte, com ajustes finos", razoavel: "Bom caminho, com ajustes a fazer", atencao: "Atenção: a empresa está deixando dinheiro na mesa", ruim: "Crítico: quem procura ainda não encontra você", cinza: "" }[faixaGeral];
+
+  const pontuadas = areas.filter((a) => a.nota !== null).sort((a, b) => (b.nota! - a.nota!));
+  const forte = pontuadas[0];
+  const fracas = [...pontuadas].reverse().slice(0, 2);
+  const resumo = sem(
+    (g.encontrado && typeof g.nota === "number" && g.nota >= 4.5 && g.avaliacoes >= 5 ? `Quem conhece a empresa aprova: nota ${dec(g.nota)} no Google com ${pl(g.avaliacoes, "avaliação", "avaliações")}. `
+      : forte && forte.nota! >= 6 ? `O ponto mais forte é ${minus(forte.nome)} (${forte.nota}). ` : "") +
+    (fracas.length ? `O que mais pesa contra hoje: ${juntar(fracas.map((a) => `${minus(a.nome)} (${a.nota})`))}. ` : "") +
+    (acoes.length ? `Comece por: ${acoes.sort(ordenar)[0].titulo.charAt(0).toLowerCase() + acoes.sort(ordenar)[0].titulo.slice(1)}.` : ""),
+  );
+
+  // ======================= PLANO DE AÇÃO =======================
+  const vistos = new Set<string>();
+  // as 14 ações de maior impacto (o "Faça agora" usa as 3 primeiras por impacto)...
+  const planoImpacto = acoes.sort(ordenar).filter((a) => (vistos.has(a.titulo) ? false : (vistos.add(a.titulo), true))).slice(0, 14);
+  // ...e o plano completo é mostrado do prazo mais próximo para o mais distante (empate: prioridade e impacto)
+  const plano = [...planoImpacto].sort((a, b) => (ORDEM_PRAZO[a.prazo] - ORDEM_PRAZO[b.prazo]) || ordenar(a, b));
+
+  // ======================= DESTAQUES E PERFIL HOJE =======================
+  const destaques: { rotulo: string; valor: string; sub: string }[] = [];
+  if (ig.encontrado && !ig.privado) {
+    destaques.push({ rotulo: "Seguidores", valor: fmt(ig.seguidores), sub: `@${ig.username}` });
+    destaques.push({ rotulo: "Posts em 30 dias", valor: `${ig.posts_30d}`, sub: `de ${ig.posts_analisados} lidos · meta: 12` });
+    destaques.push({ rotulo: "Interações por post", valor: dec(ig.media_interacoes), sub: `média dos últimos ${ig.posts_media_considerados}` });
+  }
+  if (g.encontrado) destaques.push({ rotulo: "Nota no Google", valor: g.nota ? dec(g.nota) : "–", sub: pl(g.avaliacoes, "avaliação", "avaliações") });
+  if (destaques.length < 4 && c.total_listados) destaques.push({ rotulo: "Posição no Maps", valor: c.posicao_negocio ? `${c.posicao_negocio}º` : "fora", sub: `busca por ${ctx.segmento.toLowerCase()}` });
+  if (destaques.length < 4 && s.tem_site && s.online !== false) destaques.push({ rotulo: "Páginas no site", valor: `${s.paginas}`, sub: s.host || "" });
+  if (destaques.length < 4 && tt.encontrado) destaques.push({ rotulo: "Seguidores no TikTok", valor: fmt(tt.seguidores), sub: `@${tt.username}` });
+
+  const perfil: { rotulo: string; valor: string; link?: string; nota?: number }[] = [];
+  const httpUrl = (u: any) => (typeof u === "string" && /^https?:\/\//i.test(u.trim()) ? u.trim() : undefined);
+  if (ig.encontrado) {
+    perfil.push({ rotulo: "Instagram", valor: `@${ig.username}`, link: `https://www.instagram.com/${ig.username}/` });
+    if (ig.bio) perfil.push({ rotulo: "Bio do Instagram", valor: ig.bio });
+    perfil.push({ rotulo: "Link da bio", valor: ig.link_bio || "sem link", link: httpUrl(ig.link_bio) });
+    if (ig.link_titulo) perfil.push({ rotulo: "Título do link", valor: ig.link_titulo });
+    perfil.push({ rotulo: "Conta", valor: ig.conta_comercial ? `Profissional${ig.categoria ? ` · ${ig.categoria}` : ""}` : "Pessoal" });
+    perfil.push({ rotulo: "Seguindo", valor: fmt(ig.seguindo) });
+    perfil.push({ rotulo: "Posts", valor: fmt(ig.posts_total) });
+  }
+  if (g.encontrado) perfil.push({ rotulo: "Google", valor: `${g.titulo}${g.nota ? ` · ${dec(g.nota)} ★ (${pl(g.avaliacoes, "avaliação", "avaliações")})` : ""}`, link: httpUrl(g.url), nota: typeof g.nota === "number" ? g.nota : undefined });
+  perfil.push({ rotulo: "Site", valor: s.tem_site ? (s.online === false ? `${s.url} (fora do ar)` : s.host || s.url) : "sem site próprio", link: s.tem_site ? httpUrl(s.url) : undefined });
+  if (tt.encontrado) perfil.push({ rotulo: "TikTok", valor: `@${tt.username} · ${fmt(tt.seguidores)} seguidores`, link: `https://www.tiktok.com/@${tt.username}` });
+
+  // ======================= REVELAÇÕES =======================
+  // números que o cliente não enxerga sozinho: só aparecem quando cruzamos os dados dele com os dos concorrentes.
+  // Tudo calculado de dados reais da coleta; nada estimado ou inventado.
+  type Revelacao = { valor: string; rotulo: string; texto: string; peso: number };
+  const rev: Revelacao[] = [];
+  const pos = c.posicao_negocio as number | null | undefined;
+  const lider = concs.find((x) => x.posicao === 1) ?? concs[0];
+  if (g.encontrado && lider && lider.avaliacoes > 0 && g.avaliacoes >= 0) {
+    const razao = lider.avaliacoes / Math.max(1, g.avaliacoes);
+    if (razao >= 1.5) rev.push({ valor: `${dec(razao, razao >= 10 ? 0 : 1)}×`, rotulo: "mais avaliações que você", peso: 90,
+      texto: `${lider.titulo}, que aparece em 1º no Maps, tem ${fmt(lider.avaliacoes)} avaliações. Você tem ${fmt(g.avaliacoes)}. O Google usa isso para decidir quem aparece primeiro para quem está procurando.` });
+  }
+  if (g.encontrado && c.total_listados && !c.falhou) {
+    if (pos && pos > 3) rev.push({ valor: `${pos}º`, rotulo: `no Maps para "${ctx.segmento.toLowerCase()}"`, peso: 85,
+      texto: `Quem busca ${ctx.segmento.toLowerCase()} em ${cidadeCurta} vê ${pos - 1} empresas antes de você. A maior parte dos cliques fica com as 3 primeiras.` });
+    else if (!pos) rev.push({ valor: "Fora", rotulo: "dos primeiros do Maps", peso: 88,
+      texto: `Na busca por ${ctx.segmento.toLowerCase()} em ${cidadeCurta}, a sua empresa não aparece entre as ${c.total_listados} primeiras. Quem procura hoje não vê você.` });
+  }
+  if (g.encontrado && typeof g.nota === "number" && g.nota >= 4.6 && pos && pos > 3) rev.push({ valor: dec(g.nota), rotulo: "nota alta, mas pouco vista", peso: 70,
+    texto: `Os seus clientes gostam de você. O problema não é a reputação, é aparecer: com nota ${dec(g.nota)} você está em ${pos}º no Maps. Isso se resolve.` });
+  if (!s.tem_site && concs.length >= 2 && concComSite > 0) rev.push({ valor: `${concComSite} de ${concs.length}`, rotulo: "concorrentes já têm site", peso: 80,
+    texto: `Eles recebem quem chega do Google com preços, fotos e botão de agendar. Você depende só do Instagram e do Maps.` });
+  if (ig.encontrado && !ig.privado && typeof ig.ultimo_post_dias === "number" && ig.ultimo_post_dias >= 14) rev.push({ valor: `${ig.ultimo_post_dias} dias`, rotulo: "sem postar no Instagram", peso: 75,
+    texto: `Para quem chega agora, o perfil parece parado, e perfil parado passa a impressão de empresa parada.` });
+  if (ig.encontrado && !ig.privado && typeof ig.ultimo_reels_dias === "number" && ig.ultimo_reels_dias >= 30 && (ig.reels || 0) > 0) rev.push({ valor: `${ig.ultimo_reels_dias} dias`, rotulo: "sem um Reels novo", peso: 55,
+    texto: `Reels é o formato que mais entrega o seu conteúdo para gente que ainda não te segue.${ig.media_views_reels ? ` Os seus alcançaram em média ${fmt(ig.media_views_reels)} pessoas.` : ""}` });
+  if (g.encontrado && g.negativas_sem_resposta > 0) rev.push({ valor: `${g.negativas_sem_resposta}`, rotulo: `${g.negativas_sem_resposta === 1 ? "crítica sem resposta" : "críticas sem resposta"}`, peso: 78,
+    texto: `Todo cliente novo lê isso antes de decidir. Sem resposta, a crítica fica falando sozinha por você.` });
+  if (g.encontrado && typeof g.taxa_resposta_pct === "number" && g.taxa_resposta_pct < 50 && !g.negativas_sem_resposta) rev.push({ valor: `${g.taxa_resposta_pct}%`, rotulo: "das avaliações respondidas", peso: 50,
+    texto: `O Google valoriza quem responde, e o cliente também. Hoje a maioria das suas avaliações fica sem resposta.` });
+  if (ig.encontrado && !ig.privado && ig.posts_media_considerados >= 5 && ig.posts_sem_comentario / ig.posts_media_considerados >= 0.6) rev.push({ valor: `${ig.posts_sem_comentario} de ${ig.posts_media_considerados}`, rotulo: "posts sem nenhum comentário", peso: 52,
+    texto: `O Instagram entrega menos para quem não gera conversa. Sem comentário, o post morre rápido.` });
+  if (ig.encontrado && !ig.privado && ig.link_tipo === "link_bio") rev.push({ valor: "+1 clique", rotulo: "entre o interesse e o WhatsApp", peso: 58,
+    texto: `A sua bio usa um agregador de links. Cada passo a mais entre quem gostou e quem chama faz parte dessas pessoas desistir.` });
+  if (respostas.tempo_resposta === "demora" || respostas.tempo_resposta === "mesmo_dia") rev.push({ valor: respostas.tempo_resposta === "demora" ? "+1 dia" : "Horas", rotulo: "para responder um cliente novo", peso: 72,
+    texto: `Quem pesquisa costuma chamar 2 ou 3 lugares e fecha com quem responde primeiro.` });
+  const revelacoes = rev.sort((a, b) => b.peso - a.peso).slice(0, 4).map(({ peso: _p, ...r }) => r);
+
+  // ordem de exibição: dentro de cada grupo, da nota mais baixa para a mais alta
+  const porGrupo = (gr: Area["grupo"]) => areas.filter((a) => a.grupo === gr).sort((a, b) => (a.nota ?? 99) - (b.nota ?? 99));
+
+  return {
+    nota: notaGeral,
+    faixa: faixaGeral,
+    rotulo: ROTULO[faixaGeral],
+    veredito,
+    resumo,
+    destaques: destaques.slice(0, 4),
+    revelacoes,
+    perfil,
+    areas_instagram: porGrupo("instagram"),
+    areas_google: porGrupo("google"),
+    areas_site: porGrupo("site"),
+    areas_outros: [...porGrupo("tiktok"), ...porGrupo("atendimento")],
+    // as 3 de maior impacto, mostradas do prazo mais próximo para o mais distante
+    faca_agora: planoImpacto.slice(0, 3).sort((x, y) => (ORDEM_PRAZO[x.prazo] - ORDEM_PRAZO[y.prazo]) || ordenar(x, y)),
+    plano,
+  };
+}
+
+function ordenar(a: Acao, b: Acao) {
+  if (a.prioridade !== b.prioridade) return a.prioridade === "Alta" ? -1 : 1;
+  if (b.peso !== a.peso) return b.peso - a.peso;
+  return ORDEM_PRAZO[a.prazo] - ORDEM_PRAZO[b.prazo];
+}

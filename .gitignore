@@ -1,0 +1,9 @@
+# segredos e arquivos locais: nunca versionar
+.env
+.env.*
+*.secret.php
+supabase/.temp/
+supabase/.branches/
+node_modules/
+.DS_Store
+Thumbs.db
