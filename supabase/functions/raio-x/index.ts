@@ -235,20 +235,79 @@ async function enviarEmail(row: any) {
   const nota = String(r.nota ?? "").replace(".", ",");
   const acao = r.faca_agora?.[0]?.titulo;
   const zap = `https://wa.me/${WHATSAPP_MARANATA}?text=${encodeURIComponent(r.cta?.mensagem || "")}`;
-  const html = `<div style="font-family:Arial,Helvetica,sans-serif;max-width:520px;margin:0 auto;color:#1C1B22;line-height:1.5">
-  <p style="font-size:13px;color:#6B6880;margin:0 0 18px">Maranata Marketing · Diagnóstico MK</p>
-  <h1 style="font-size:22px;margin:0 0 10px">${escHtml(String(row.nome).split(" ")[0])}, o Diagnóstico MK da ${escHtml(row.negocio)} está pronto</h1>
-  <p style="margin:0 0 6px">Nota geral: <b>${escHtml(nota)} de 10</b>. ${escHtml(r.veredito || "")}.</p>
-  ${acao ? `<p style="margin:0 0 18px">A ação que mais pesa agora: <b>${escHtml(acao)}</b>.</p>` : ""}
-  <p style="margin:0 0 22px"><a href="${escHtml(link)}" style="display:inline-block;background:#6D3AED;color:#fff;text-decoration:none;padding:12px 20px;border-radius:10px;font-weight:bold">Abrir meu relatório</a></p>
-  <p style="margin:0 0 8px;font-size:14px">Quer ajuda para colocar o plano em prática? A revisão do seu Diagnóstico MK com um especialista é gratuita e leva 15 minutos.</p>
-  <p style="margin:0 0 26px"><a href="${escHtml(zap)}" style="color:#1E8E3E;font-weight:bold">Agendar a revisão pelo WhatsApp</a></p>
-  <p style="font-size:12px;color:#8A8799;margin:0">Você recebeu este e-mail porque pediu o Diagnóstico MK da Maranata Marketing. Guarde o link: ele abre o seu relatório completo e o PDF.</p></div>`;
+  // ---- visual do e-mail: tabelas e estilos inline (é o que funciona em Gmail, Outlook e celular) ----
+  const primeiroNome = String(row.nome).split(" ")[0];
+  const corFaixa: Record<string, string> = { bom: "#16A34A", razoavel: "#CA8A04", atencao: "#EA580C", ruim: "#DC2626" };
+  const cor = corFaixa[r.faixa as string] || "#6D3AED";
+  const base = (PAGINA_URL || row.pagina_url || "").replace(/\?.*$/, "");
+  const logo = base ? `${base.replace(/\/?$/, "/")}logo-branco.png` : "";
+  const revelacoes: any[] = (r.revelacoes || []).slice(0, 2);
+  const acoes: any[] = (r.faca_agora || []).slice(0, 3);
+  const SANS = "Arial,Helvetica,sans-serif";
+  const cartaoRevelacao = (x: any) => `<tr><td style="padding:0 0 10px">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#1A1238" style="background:#1A1238;border-radius:14px"><tr><td style="padding:16px 18px;font-family:${SANS}">
+        <div style="font-size:34px;line-height:1.05;font-weight:bold;color:#FFFFFF">${escHtml(x.valor)}</div>
+        <div style="font-size:11px;letter-spacing:1.4px;text-transform:uppercase;color:#C9B8FF;margin-top:5px">${escHtml(x.rotulo)}</div>
+        <div style="font-size:14px;line-height:1.5;color:#DCD6F2;margin-top:8px">${escHtml(x.texto)}</div>
+      </td></tr></table></td></tr>`;
+  const linhaAcao = (a: any, i: number) => `<tr>
+      <td width="34" valign="top" style="padding:0 0 12px;font-family:${SANS}"><div style="width:26px;height:26px;border-radius:13px;background:#6D3AED;color:#FFFFFF;font-size:13px;font-weight:bold;line-height:26px;text-align:center">${i + 1}</div></td>
+      <td valign="top" style="padding:0 0 12px;font-family:${SANS};font-size:15px;line-height:1.4;color:#17132B"><b>${escHtml(a.titulo)}</b><br><span style="font-size:12px;color:#6B6880">Prazo: ${escHtml(a.prazo)}</span></td></tr>`;
+  const botao = (href: string, rotulo: string, fundo: string, texto: string) => `<table role="presentation" cellpadding="0" cellspacing="0" align="center"><tr><td bgcolor="${fundo}" style="background:${fundo};border-radius:12px">
+      <a href="${escHtml(href)}" target="_blank" style="display:inline-block;padding:15px 28px;font-family:${SANS};font-size:16px;font-weight:bold;color:${texto};text-decoration:none">${rotulo}</a></td></tr></table>`;
+  const html = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light only"></head>
+<body style="margin:0;padding:0;background:#EFEAFB">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:#EFEAFB">${escHtml(primeiroNome)}, sua nota é ${escHtml(nota)} de 10. Veja o que descobrimos sobre a ${escHtml(row.negocio)} e o que a concorrência já faz.</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#EFEAFB" style="background:#EFEAFB"><tr><td align="center" style="padding:24px 12px">
+ <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="width:100%;max-width:600px">
+  <tr><td bgcolor="#14102B" style="background:#14102B;border-radius:18px 18px 0 0;padding:26px 28px 22px;font-family:${SANS}">
+    ${logo ? `<img src="${escHtml(logo)}" alt="Maranata" height="34" style="display:block;height:34px;width:auto;border:0;margin:0 0 14px">` : ""}
+    <div style="font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#C9B8FF">Diagnóstico MK · Maranata Marketing</div>
+    <div style="font-size:26px;line-height:1.2;font-weight:bold;color:#FFFFFF;margin-top:8px">${escHtml(primeiroNome)}, o diagnóstico da ${escHtml(row.negocio)} está pronto</div>
+  </td></tr>
+  <tr><td bgcolor="#FFFFFF" style="background:#FFFFFF;padding:28px 28px 8px;font-family:${SANS};color:#17132B">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
+      <td width="120" valign="middle" align="center" style="padding-right:18px"><div style="width:104px;height:104px;border-radius:52px;border:8px solid ${cor};text-align:center;font-family:${SANS}"><div style="font-size:38px;line-height:88px;font-weight:bold;color:#17132B">${escHtml(nota)}</div></div><div style="font-size:12px;color:#6B6880;margin-top:6px">de 10</div></td>
+      <td valign="middle" style="font-family:${SANS}"><div style="font-size:11px;letter-spacing:1.6px;text-transform:uppercase;color:#6B6880">Nota geral da presença digital</div>
+        <div style="font-size:19px;line-height:1.3;font-weight:bold;color:#17132B;margin-top:6px">${escHtml(r.veredito || "")}</div></td>
+    </tr></table>
+  </td></tr>
+  ${revelacoes.length ? `<tr><td bgcolor="#FFFFFF" style="background:#FFFFFF;padding:22px 28px 4px;font-family:${SANS}">
+    <div style="font-size:18px;font-weight:bold;color:#17132B;margin:0 0 4px">O que ninguém te mostrou</div>
+    <div style="font-size:13px;color:#6B6880;margin:0 0 14px">Números que só aparecem quando os seus dados são cruzados com os da concorrência.</div>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0">${revelacoes.map(cartaoRevelacao).join("")}</table></td></tr>` : ""}
+  ${acoes.length ? `<tr><td bgcolor="#FFFFFF" style="background:#FFFFFF;padding:14px 28px 6px;font-family:${SANS}">
+    <div style="font-size:18px;font-weight:bold;color:#17132B;margin:0 0 12px">Comece por aqui</div>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0">${acoes.map(linhaAcao).join("")}</table></td></tr>` : ""}
+  <tr><td bgcolor="#FFFFFF" style="background:#FFFFFF;padding:10px 28px 26px;font-family:${SANS};text-align:center">
+    ${botao(link, "Abrir meu relatório completo", "#6D3AED", "#FFFFFF")}
+    <div style="font-size:12px;color:#6B6880;margin-top:10px">O relatório tem o plano de ação completo, o comparativo com a concorrência e o PDF para baixar.</div>
+  </td></tr>
+  <tr><td bgcolor="#F5F1FF" style="background:#F5F1FF;padding:24px 28px;font-family:${SANS};text-align:center;border-top:1px solid #E3D9FF">
+    <div style="font-size:18px;line-height:1.3;font-weight:bold;color:#17132B">Você não precisa resolver isso sozinho</div>
+    <div style="font-size:14px;line-height:1.55;color:#4A4566;margin:8px 0 16px">Em 15 minutos, um especialista da Maranata mostra quem cuida de cada item, em que ordem e quanto tempo leva até os primeiros resultados. É gratuito.</div>
+    ${botao(zap, "Agendar minha revisão grátis", "#22C55E", "#07210F")}
+  </td></tr>
+  <tr><td bgcolor="#14102B" style="background:#14102B;border-radius:0 0 18px 18px;padding:20px 28px;font-family:${SANS};text-align:center">
+    <div style="font-size:13px;color:#DCD6F2"><b style="color:#FFFFFF">Maranata Marketing</b> · <a href="${escHtml(SITE_MARANATA)}" style="color:#C9B8FF;text-decoration:underline">${escHtml(String(SITE_MARANATA).replace(/^https?:\/\//, ""))}</a></div>
+    <div style="font-size:11px;line-height:1.6;color:#8E86B5;margin-top:8px">Você recebeu este e-mail porque pediu o Diagnóstico MK da ${escHtml(row.negocio)}. Guarde-o: o link abre o seu relatório completo.<br>Dúvidas? É só responder a este e-mail.</div>
+  </td></tr>
+ </table>
+</td></tr></table></body></html>`;
+  const texto = [
+    `${primeiroNome}, o diagnóstico da ${row.negocio} está pronto.`,
+    `Nota geral: ${nota} de 10. ${r.veredito || ""}`,
+    ...revelacoes.map((x) => `- ${x.valor} ${x.rotulo}: ${x.texto}`),
+    acoes.length ? `Comece por aqui:\n${acoes.map((a, i) => `${i + 1}. ${a.titulo} (${a.prazo})`).join("\n")}` : "",
+    `Abra o relatório completo: ${link}`,
+    `Agende a revisão gratuita de 15 minutos: ${zap}`,
+    `Maranata Marketing · ${SITE_MARANATA}`,
+  ].filter(Boolean).join("\n\n");
   try {
     const res = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${RESEND_API_KEY}` },
-      body: JSON.stringify({ from: EMAIL_REMETENTE, to: [row.email, ...(EMAIL_COPIA && EMAIL_COPIA.toLowerCase() !== String(row.email).toLowerCase() ? [EMAIL_COPIA] : [])], ...(EMAIL_COPIA ? { reply_to: EMAIL_COPIA } : {}), subject: `Diagnóstico MK da ${row.negocio}: nota ${nota} de 10`, html }),
+      body: JSON.stringify({ from: EMAIL_REMETENTE, to: [row.email, ...(EMAIL_COPIA && EMAIL_COPIA.toLowerCase() !== String(row.email).toLowerCase() ? [EMAIL_COPIA] : [])], ...(EMAIL_COPIA ? { reply_to: EMAIL_COPIA } : {}), subject: `${primeiroNome}, sua nota é ${nota} de 10: diagnóstico da ${row.negocio}`, html, text: texto }),
     });
     if (res.ok) await db.from(TABELA).update({ avisos_enviados: { ...(row.avisos_enviados || {}), email: new Date().toISOString() } }).eq("id", row.id);
     else console.error("email", res.status, await res.text());
