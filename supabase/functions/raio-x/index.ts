@@ -290,7 +290,8 @@ async function enviarEmail(row: any) {
   </td></tr>
   <tr><td bgcolor="#14102B" style="background:#14102B;border-radius:0 0 18px 18px;padding:20px 28px;font-family:${SANS};text-align:center">
     <div style="font-size:13px;color:#DCD6F2"><b style="color:#FFFFFF">Maranata Marketing</b> · <a href="${escHtml(SITE_MARANATA)}" style="color:#C9B8FF;text-decoration:underline">${escHtml(String(SITE_MARANATA).replace(/^https?:\/\//, ""))}</a></div>
-    <div style="font-size:11px;line-height:1.6;color:#8E86B5;margin-top:8px">Você recebeu este e-mail porque pediu o Diagnóstico MK da ${escHtml(row.negocio)}. Guarde-o: o link abre o seu relatório completo.<br>Dúvidas? É só responder a este e-mail.</div>
+    <div style="font-size:13px;color:#DCD6F2;margin-top:8px">Fale com a gente por e-mail: <a href="mailto:contato@maranatamarketing.com" style="color:#C9B8FF;font-weight:bold;text-decoration:underline">contato@maranatamarketing.com</a></div>
+    <div style="font-size:11px;line-height:1.6;color:#8E86B5;margin-top:8px">Você recebeu este e-mail porque pediu o Diagnóstico MK da ${escHtml(row.negocio)}. Guarde-o: o link abre o seu relatório completo.</div>
   </td></tr>
  </table>
 </td></tr></table></body></html>`;
@@ -302,6 +303,7 @@ async function enviarEmail(row: any) {
     `Abra o relatório completo: ${link}`,
     `Agende a revisão gratuita de 15 minutos: ${zap}`,
     `Maranata Marketing · ${SITE_MARANATA}`,
+    `Contato por e-mail: contato@maranatamarketing.com`,
   ].filter(Boolean).join("\n\n");
   try {
     const res = await fetch("https://api.resend.com/emails", {
