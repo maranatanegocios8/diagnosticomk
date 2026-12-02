@@ -123,45 +123,248 @@ const minus = (n: string) => (/^(Instagram|TikTok|Google)/.test(n) ? n : n.charA
 const sem = (s: string) => s.replace(/\s+/g, " ").trim();
 
 // ======================= ÉTICA PROFISSIONAL =======================
-// Profissões com conselho de classe têm regras próprias de publicidade. Para elas, o relatório NÃO sugere
-// depoimento, antes e depois, "comente QUERO", promoção, preço, sorteio nem pedido de avaliação, e as
-// recomendações citam a norma do conselho. É uma orientação geral: a norma vigente do conselho sempre prevalece.
-export type Etica = { id: string; profissao: string; conselho: string; norma: string; quem: string; registro: string; rigor: "estrito" | "moderado"; extra: string };
-// rigor "estrito": o conselho restringe depoimento, antes e depois, promoção e afins (troca as recomendações);
-// rigor "moderado": a prova social é possível, mas com as regras de registro, sigilo e veracidade da profissão (acrescenta o aviso).
-const E = (id: string, profissao: string, conselho: string, norma: string, quem: string, registro: string, rigor: "estrito" | "moderado", extra: string): Etica => ({ id, profissao, conselho, norma, quem, registro, rigor, extra });
-const plq = (q: string) => (q === "tutor" ? "tutores" : `${q}s`);
-const rest = (e: Etica) => (e.rigor === "estrito" ? "restringe" : "exige autorização e cautela com");
+// Profissões com conselho de classe têm regras próprias de publicidade. Cada regra abaixo foi conferida no texto
+// oficial da norma do conselho (dezembro/2026), com o artigo citado. Onde o código não regula um tema, o campo
+// fica "livre" e o relatório segue a recomendação padrão. Normas mudam: revisar quando o conselho publicar nova regra.
+type Nivel3 = "vedado" | "condicionado" | "livre";
+export type Etica = {
+  id: string; profissao: string; conselho: string; norma: string; quem: string; registro: string;
+  obrig: string;                      // o que o anúncio precisa trazer, com o dispositivo; "" se a norma não exige em anúncio
+  depo: Nivel3; depoTxt: string;      // depoimentos e casos de clientes
+  antes: Nivel3; antesTxt: string;    // antes e depois / imagem de resultado
+  preco: Nivel3; precoTxt: string;    // preço, promoção, desconto, sorteio
+  cta: Nivel3;                        // chamadas para ação: "vedado" (contratação), "condicionado" (sem apelo promocional), "livre"
+  aval: boolean;                      // pode convidar clientes a avaliar no Google
+  sigilo: boolean;                    // respostas públicas sem confirmar atendimento
+  extra: string;                      // outras regras específicas, com dispositivo
+};
+const plq = (q: string) => (q === "tutor" ? "tutores" : q === "usuário" ? "usuários" : `${q}s`);
 const ETICAS: [RegExp, Etica][] = [
-  [/psicolog|neuropsicolog|psicoterap/, E("psicologia", "Psicologia", "CFP", "Código de Ética Profissional do Psicólogo (CFP)", "paciente", "CRP", "estrito", "Psicologia: não prometa cura nem resultado, não use caso ou depoimento de paciente, não divulgue preço, promoção ou sorteio e não faça atendimento ou diagnóstico pelas redes.")],
-  [/odont|dentist|ortodon|implantodon|implante dentario/, E("odontologia", "Odontologia", "CFO", "Código de Ética Odontológica (CFO)", "paciente", "CRO", "estrito", "Odontologia: informe nome, CRO e, se houver, a especialidade registrada e o responsável técnico; sem preço, promoção ou sorteio, e \"antes e depois\" só com finalidade educativa e autorização.")],
-  [/fonoaudi/, E("fonoaudiologia", "Fonoaudiologia", "CFFa", "Código de Ética da Fonoaudiologia (CFFa)", "paciente", "CREFONO", "estrito", "Fonoaudiologia: informe o CREFONO, não prometa cura ou resultado e não exponha paciente em foto ou vídeo.")],
-  [/fisioterap|terapia ocupacional|pilates e fisio|pilates clinico|reabilitacao fisica/, E("fisioterapia", "Fisioterapia e Terapia Ocupacional", "COFFITO", "Código de Ética do COFFITO", "paciente", "CREFITO", "estrito", "Fisioterapia e terapia ocupacional: informe o CREFITO, não prometa cura ou resultado, não exponha paciente e não use preço ou promoção como atrativo.")],
-  [/enfermag|enfermeir/, E("enfermagem", "Enfermagem", "COFEN", "Código de Ética dos Profissionais de Enfermagem (COFEN)", "paciente", "COREN", "estrito", "Enfermagem: informe o COREN, não exponha paciente, não prometa resultado e não divulgue procedimento como milagroso.")],
-  [/zootecn/, E("zootecnia", "Zootecnia", "CFMV", "Código de Ética do CFMV", "cliente", "CRMV", "moderado", "Zootecnia: informe o CRMV, divulgue só o que está nas suas atribuições e não prometa ganho de produção garantido.")],
-  [/veterin/, E("veterinaria", "Medicina Veterinária", "CFMV", "Código de Ética do Médico-Veterinário (CFMV)", "tutor", "CRMV", "estrito", "Veterinária: informe o CRMV, não prometa cura, não exponha animal em sofrimento e não use preço ou promoção que banalize o atendimento.")],
-  [/farmac/, E("farmacia", "Farmácia", "CFF", "Código de Ética Farmacêutica (CFF)", "cliente", "CRF", "estrito", "Farmácia: informe o CRF e não divulgue medicamento de venda sob prescrição nem prometa efeito ou cura.")],
-  [/nutri(cao|cionista|logo|rologia)|\bnutri\b/, E("nutricao", "Nutrição", "CFN", "Código de Ética do Nutricionista (CFN)", "paciente", "CRN", "estrito", "Nutrição: informe o CRN, sem \"antes e depois\", sem divulgar peso ou medidas de paciente, sem dieta pronta ou promessa de emagrecimento.")],
-  [/biomedic|biomedico/, E("biomedicina", "Biomedicina", "CFBM", "Código de Ética do Biomédico (CFBM)", "paciente", "CRBM", "estrito", "Biomedicina: informe o CRBM e as habilitações, não prometa resultado e não exponha paciente.")],
-  [/advoc|advogad|juridic|previdenciar|trabalhista/, E("advocacia", "Advocacia", "OAB", "Código de Ética e Disciplina da OAB (com o Provimento 205/2021)", "cliente", "OAB", "estrito", "Advocacia: a publicidade deve ser informativa e discreta, sem captação de clientela, sem promessa de resultado, sem divulgar causas ou clientes, sem preço, promoção ou sorteio; informe nome e número da OAB.")],
-  [/assistente social|assistentes sociais|servico social/, E("servico-social", "Serviço Social", "CFESS", "Código de Ética do/a Assistente Social (CFESS)", "usuário", "CRESS", "estrito", "Serviço social: sigilo absoluto, sem expor usuário, caso ou imagem, e sem prometer resultado; informe o CRESS.")],
-  [/psiquiatr|medic|cardiolog|dermatolog|pediatr|ginecolog|urolog|ortoped|otorrino|endocrin|oftalmolog|clinica de olhos|gastroenterolog|neurolog|oncolog|nefrolog|hemodialise|obstetric|geriatr|cirurgia plastica|anestesi|clinica do sono|clinica de imagem|pronto atendimento|laboratorio|home care/, E("medicina", "Medicina", "CFM", "Código de Ética Médica (com a Resolução CFM 2.336/2023)", "paciente", "CRM", "estrito", "Medicina: informe o CRM e o RQE (especialidade), sem \"antes e depois\", sem preço, promoção ou sorteio, sem prometer cura ou resultado e sem expor paciente.")],
-  [/contab|contador/, E("contabilidade", "Contabilidade", "CFC", "Código de Ética Profissional do Contador (CFC)", "cliente", "CRC", "moderado", "Contabilidade: informe o CRC, não prometa \"zerar imposto\" nem resultado fiscal, evite concorrência desleal por preço e preserve o sigilo dos dados de clientes.")],
-  [/\badministrador(?!a? de condominio)|administracao(?! predial)|consultoria administrativa/, E("administracao", "Administração", "CFA", "Código de Ética do Profissional de Administração (CFA)", "cliente", "CRA", "moderado", "Administração: informe o CRA, não prometa resultado financeiro garantido e preserve o sigilo dos dados de clientes.")],
-  [/economista|\beconomia|consultoria economica/, E("economia", "Economia", "COFECON", "Código de Ética Profissional do Economista (COFECON)", "cliente", "CORECON", "moderado", "Economia: informe o CORECON, não prometa rentabilidade ou resultado garantido e preserve o sigilo dos dados de clientes.")],
-  [/imobiliaria|corretor(a)? de imoveis|corretagem de imoveis|incorporadora|loteamento/, E("corretagem", "Corretagem de Imóveis", "COFECI", "Código de Ética Profissional do Corretor de Imóveis (COFECI)", "cliente", "CRECI", "moderado", "Corretagem: coloque o CRECI no anúncio, divulgue só imóveis com autorização do proprietário e com informações verdadeiras (preço, metragem e fotos reais).")],
-  [/representante comercial|representacao comercial|representantes comerciais/, E("representacao", "Representação Comercial", "CONFERE", "Código de Ética do Representante Comercial (CONFERE)", "cliente", "CORE", "moderado", "Representação comercial: informe o CORE, evite concorrência desleal e crítica a outros representantes e não prometa comissão ou venda garantida.")],
-  [/arquitet|urbanis/, E("arquitetura", "Arquitetura e Urbanismo", "CAU", "Código de Ética e Disciplina do CAU", "cliente", "CAU", "moderado", "Arquitetura: informe o registro no CAU, divulgue só projetos de sua autoria (ou com a autoria correta) e use imagem de cliente só com autorização.")],
-  [/engenh|agronom|geolog|geociencia|agrimensur|topograf/, E("engenharia", "Engenharia, Agronomia e Geociências", "CONFEA", "Código de Ética Profissional do sistema Confea/Crea", "cliente", "CREA", "moderado", "Engenharia e agronomia: informe título e registro no CREA, divulgue só obras e serviços que você executou e não prometa o que não pode cumprir.")],
-  [/tecnico industrial|tecnicos industriais|tecnico em eletrotecnica|tecnico em mecanica|tecnico em seguranca/, E("tecnico-industrial", "Técnico Industrial", "CFT", "Código de Ética do Técnico Industrial (CFT)", "cliente", "CRT", "moderado", "Técnico industrial: informe o CRT e anuncie só serviços dentro das suas atribuições técnicas.")],
-  [/tecnico agricola|tecnicos agricolas|agrotecnic/, E("tecnico-agricola", "Técnico Agrícola", "CFTA", "Código de Ética do Técnico Agrícola (CFTA)", "cliente", "CRTA", "moderado", "Técnico agrícola: informe o CRTA e anuncie só serviços dentro das suas atribuições.")],
-  [/profissional da quimica|quimico responsavel|quimico industrial|analises quimicas|consultoria quimica|engenharia quimica/, E("quimica", "Química", "CFQ", "Código de Ética do Profissional da Química (CFQ)", "cliente", "CRQ", "moderado", "Química: informe o CRQ, divulgue só o que está dentro das suas atribuições, sem prometer resultado e preservando dados de clientes.")],
-  [/biolog/, E("biologia", "Biologia", "CFBio", "Código de Ética do Profissional Biólogo (CFBio)", "cliente", "CRBio", "moderado", "Biologia: informe o CRBio, divulgue só o que está dentro das suas atribuições e não prometa resultado.")],
-  [/educacao fisica|personal trainer|preparador fisico|treinamento funcional/, E("educacao-fisica", "Educação Física", "CONFEF", "Código de Ética dos Profissionais de Educação Física (CONFEF)", "aluno", "CREF", "moderado", "Educação física: informe o CREF, não prometa resultado garantido, não exponha aluno sem autorização por escrito e não indique suplemento ou substância proibida.")],
-  [/bibliotec/, E("biblioteconomia", "Biblioteconomia", "CFB", "Código de Ética do Bibliotecário (CFB)", "cliente", "CRB", "moderado", "Biblioteconomia: informe o CRB e divulgue só serviços dentro das suas atribuições.")],
-  [/museolog|museu/, E("museologia", "Museologia", "COFEM", "Código de Ética do Museólogo (COFEM)", "cliente", "COREM", "moderado", "Museologia: informe o COREM e divulgue só serviços dentro das suas atribuições.")],
-  [/estatistic/, E("estatistica", "Estatística", "CONFE", "Código de Ética do Estatístico (CONFE)", "cliente", "CONRE", "moderado", "Estatística: informe o CONRE, não prometa resultado nem divulgue dados de clientes.")],
-  [/relacoes publicas/, E("relacoes-publicas", "Relações Públicas", "CONFERP", "Código de Ética dos Profissionais de Relações Públicas (CONFERP)", "cliente", "CONRERP", "moderado", "Relações públicas: informe o CONRERP, não divulgue informações de clientes sem autorização e não prometa resultado de imagem garantido.")],
+  [/psicolog|neuropsicolog|psicoterap/, {
+    id: "psicologia", profissao: "Psicologia", conselho: "CFP", norma: "Código de Ética do Psicólogo (com a Nota Técnica CFP 1/2022)", quem: "paciente", registro: "CRP",
+    obrig: "nome completo, a palavra “psicóloga(o)” e o número do CRP (Código, art. 20; Res. CFP 003/2007, art. 53)",
+    depo: "vedado", depoTxt: "depoimentos e fotos de pessoas atendidas não devem ser usados (Nota Técnica CFP 1/2022; Código, art. 2º, q)",
+    antes: "vedado", antesTxt: "não se aplica: é vedado divulgar resultados de forma a expor pessoas (Código, art. 2º, q)",
+    preco: "vedado", precoTxt: "preço, desconto, pacote, preço social, cupom, sorteio e “primeira consulta grátis” não podem ser usados como propaganda (Código, art. 20, d)",
+    cta: "vedado", aval: false, sigilo: true,
+    extra: "Psicologia: é vedado prever resultado, se autopromover ou ser sensacionalista (Código, art. 20, e, f, h) e induzir alguém a recorrer aos serviços (art. 2º, i).",
+  }],
+  [/odont|dentist|ortodon|implantodon|implante dentario/, {
+    id: "odontologia", profissao: "Odontologia", conselho: "CFO", norma: "Código de Ética Odontológica (com a Res. CFO 196/2019)", quem: "paciente", registro: "CRO",
+    obrig: "nome, a profissão (cirurgião-dentista) e o número do CRO, e na clínica também o responsável técnico (Código, art. 43), em cada publicação com imagem (Res. CFO 196/2019, art. 4º)",
+    depo: "vedado", depoTxt: "identificar paciente só com consentimento e nunca para autopromoção (Código, art. 44, VI)",
+    antes: "condicionado", antesTxt: "só no perfil do próprio cirurgião-dentista (não da clínica), com imagens de diagnóstico e de conclusão do tratamento, TCLE e nome e CRO na imagem, sem vídeo do procedimento (Res. CFO 196/2019, arts. 2º a 4º)",
+    preco: "vedado", precoTxt: "preços, serviços gratuitos e formas de pagamento não podem constar na publicidade (Código, art. 44, I), e brinde, prêmio e sorteio são infração (art. 20, VIII, redação da Res. CFO 271/2025)",
+    cta: "condicionado", aval: true, sigilo: true,
+    extra: "Odontologia: vedadas expressões de sensacionalismo, autopromoção, mercantilização ou promessa de resultado (Res. CFO 196/2019, art. 2º, §1º).",
+  }],
+  [/fonoaudi/, {
+    id: "fonoaudiologia", profissao: "Fonoaudiologia", conselho: "CFFa", norma: "Código de Ética da Fonoaudiologia (Res. CFFa 640/2021)", quem: "paciente", registro: "CRFa",
+    obrig: "nome, profissão e número do CRFa em anúncios e em qualquer mídia digital (art. 36)",
+    depo: "condicionado", depoTxt: "caso ou imagem de paciente só com autorização por escrito (arts. 24, II, e 39, IV)",
+    antes: "condicionado", antesTxt: "só com autorização por escrito e sem exagerar o quadro ou o resultado (arts. 11, IV, e 39, IV)",
+    preco: "vedado", precoTxt: "preços, descontos e sorteios não podem ser anunciados, exceto na divulgação de cursos e palestras (art. 37, I)",
+    cta: "condicionado", aval: true, sigilo: true,
+    extra: "Fonoaudiologia: vedado consultar, diagnosticar ou prescrever pelas redes (art. 37, II) e propor práticas infalíveis ou sensacionalistas (art. 11, VIII).",
+  }],
+  [/fisioterap|terapia ocupacional|pilates e fisio|pilates clinico|reabilitacao fisica/, {
+    id: "fisioterapia", profissao: "Fisioterapia e Terapia Ocupacional", conselho: "COFFITO", norma: "Código de Ética da Fisioterapia e da TO (com a Res. COFFITO 532/2021)", quem: "paciente", registro: "CREFITO",
+    obrig: "nome, profissão e número no CREFITO; em post com imagem, texto ou áudio de paciente, também a data (Res. COFFITO 532/2021, art. 4º)",
+    depo: "condicionado", depoTxt: "depoimento, imagem ou carta de agradecimento de paciente só com autorização expressa por TCLE (Res. COFFITO 532/2021)",
+    antes: "condicionado", antesTxt: "permitido com autorização formal prévia do paciente, sem identificá-lo (salvo autorização) e com imagem autêntica, sem filtro ou edição (Res. COFFITO 532/2021)",
+    preco: "vedado", precoTxt: "divulgar honorários fora do local de atendimento ou como propaganda é infração (Código, art. 40, I; Res. COFFITO 391/2011)",
+    cta: "condicionado", aval: true, sigilo: true,
+    extra: "Fisioterapia e TO: vedado prometer resultado infalível e usar expressões sensacionalistas (Res. COFFITO 532/2021, art. 3º).",
+  }],
+  [/enfermag|enfermeir/, {
+    id: "enfermagem", profissao: "Enfermagem", conselho: "COFEN", norma: "Código de Ética da Enfermagem (com a Res. COFEN 554/2017)", quem: "paciente", registro: "COREN",
+    obrig: "nome, número do COREN e categoria profissional (Res. COFEN 554/2017, art. 3º)",
+    depo: "condicionado", depoTxt: "expor paciente para divulgar técnica ou resultado só com autorização expressa (Res. COFEN 554/2017, art. 4º, IV)",
+    antes: "condicionado", antesTxt: "nunca como garantia de resultado e só com autorização expressa do paciente (Res. COFEN 554/2017, art. 4º, XIV)",
+    preco: "condicionado", precoTxt: "a norma não trata de preço, mas veda divulgação sensacionalista e autopromoção para angariar clientela (Res. COFEN 554/2017, art. 2º)",
+    cta: "condicionado", aval: true, sigilo: true,
+    extra: "Enfermagem: vedado prometer resultado sem comprovação científica (Res. COFEN 554/2017, art. 4º, VI), usar imagens sensacionalistas (VII) e dar consultoria pelas redes no lugar da consulta presencial (V).",
+  }],
+  [/zootecn/, {
+    id: "zootecnia", profissao: "Zootecnia", conselho: "CFMV", norma: "Código de Ética do Zootecnista (com a Res. CFMV 1.649/2025)", quem: "cliente", registro: "CRMV",
+    obrig: "nome e número do CRMV (Res. CFMV 1.649/2025, art. 4º)",
+    depo: "condicionado", depoTxt: "repostar depoimento de cliente conta como publicação sua e não pode garantir resultado (Res. CFMV 1.649/2025, art. 5º)",
+    antes: "livre", antesTxt: "",
+    preco: "livre", precoTxt: "",
+    cta: "livre", aval: true, sigilo: false,
+    extra: "Zootecnia: vedada propaganda enganosa, sensacionalista ou que garanta resultado (Res. CFMV 1.649/2025, art. 6º).",
+  }],
+  [/veterin/, {
+    id: "veterinaria", profissao: "Medicina Veterinária", conselho: "CFMV", norma: "Código de Ética do Médico-Veterinário (com a Res. CFMV 1.649/2025)", quem: "tutor", registro: "CRMV",
+    obrig: "nome e número do CRMV do responsável técnico, no post ou na bio do perfil (Res. CFMV 1.649/2025, art. 4º, §3º)",
+    depo: "condicionado", depoTxt: "repostar depoimento de tutor conta como publicação sua e não pode garantir resultado (Res. CFMV 1.649/2025, art. 5º); caso clínico ou foto do animal só com autorização do tutor (Código, art. 11, I)",
+    antes: "condicionado", antesTxt: "só com finalidade educativa, autorização expressa do tutor e sem sensacionalismo (Manual de Publicidade do CFMV)",
+    preco: "condicionado", precoTxt: "consulta, exame e vacina podem ser divulgados em termos discretos; procedimento que exige avaliação não pode ter valor divulgado, e serviço veterinário não pode ser promoção, gratuidade, brinde ou sorteio (Código, arts. 13 a 15; Res. CFMV 1.649/2025, art. 6º, V)",
+    cta: "condicionado", aval: true, sigilo: true,
+    extra: "Veterinária: vedada propaganda sensacionalista, que garanta resultado ou anuncie tratamento sem comprovação científica (Res. CFMV 1.649/2025, art. 6º).",
+  }],
+  [/farmac/, {
+    id: "farmacia", profissao: "Farmácia", conselho: "CFF", norma: "Código de Ética Farmacêutica (Res. CFF 724/2022)", quem: "cliente", registro: "CRF",
+    obrig: "número de inscrição no CRF em toda divulgação profissional (Res. CFF 724/2022, art. 20, VI)",
+    depo: "condicionado", depoTxt: "imagem ou depoimento de paciente só com autorização expressa e formal (art. 18, XL), nunca para prometer resultado (Res. CFF 658/2018, art. 5º)",
+    antes: "condicionado", antesTxt: "só com autorização formal e sem prometer resultado (Res. CFF 658/2018, art. 5º, e)",
+    preco: "condicionado", precoTxt: "preço de serviço não pode ser usado para captar clientela de forma abusiva (Res. CFF 658/2018, art. 5º, l); em medicamento, desconto exige informar o preço integral e medicamento não pode ser prêmio de sorteio (RDC Anvisa 96/2008, arts. 10 e 11)",
+    cta: "condicionado", aval: true, sigilo: true,
+    extra: "Farmácia: medicamento de venda sob prescrição não pode ser anunciado ao público (RDC Anvisa 96/2008, art. 27) e são vedadas expressões como “o melhor” e “resultado garantido” (Res. CFF 658/2018, art. 5º, h).",
+  }],
+  [/nutri(cao|cionista|logo|rologia)|\bnutri\b/, {
+    id: "nutricao", profissao: "Nutrição", conselho: "CFN", norma: "Código de Ética do Nutricionista (Res. CFN 599/2018)", quem: "paciente", registro: "CRN",
+    obrig: "nome, profissão e número do CRN (art. 21)",
+    depo: "vedado", depoTxt: "resultados de pacientes não podem ser divulgados, e depoimento com resultado pode gerar punição (art. 58)",
+    antes: "vedado", antesTxt: "vedado mesmo com autorização do paciente, salvo em evento ou publicação científica (art. 58)",
+    preco: "vedado", precoTxt: "honorários, promoções e sorteios não podem ser usados como publicidade (art. 57)",
+    cta: "condicionado", aval: false, sigilo: true,
+    extra: "Nutrição: vedado garantir resultado e usar mensagens sensacionalistas (art. 56) e associar a imagem a marcas de alimentos ou suplementos (art. 60). Atenção: o novo código (Res. CFN 856/2026) passa a valer em 23/01/2027.",
+  }],
+  [/biomedic|biomedico/, {
+    id: "biomedicina", profissao: "Biomedicina", conselho: "CFBM", norma: "Código de Ética do Biomédico (Res. CFBM 330/2020)", quem: "paciente", registro: "CRBM",
+    obrig: "nome, número do CRBM com a UF e as habilitações registradas (art. 9º; Res. CFBM 240/2014, art. 4º)",
+    depo: "condicionado", depoTxt: "imagem de paciente só com autorização prévia e expressa (art. 11, c)",
+    antes: "condicionado", antesTxt: "permitido com TCLE e as legendas “Esta imagem não representa, em hipótese alguma, garantia de resultado. Cada ser humano tem características anatômicas e fisiológicas únicas” e “divulgação autorizada pelo usuário” (art. 10, §1º, IV e V)",
+    preco: "vedado", precoTxt: "pacotes, promoções, ofertas e preço usado para captar paciente são vedados (art. 11, b, parágrafo único, e l)",
+    cta: "condicionado", aval: true, sigilo: true,
+    extra: "Biomedicina: vedadas expressões como “o melhor” e “resultado garantido” (art. 11, b) e vídeos que ensinem a técnica a leigos (art. 11, g).",
+  }],
+  [/advoc|advogad|juridic|previdenciar|trabalhista/, {
+    id: "advocacia", profissao: "Advocacia", conselho: "OAB", norma: "Código de Ética e Disciplina da OAB (com o Provimento 205/2021)", quem: "cliente", registro: "OAB",
+    obrig: "nome (ou o da sociedade de advogados) e o número de inscrição na OAB (Código, art. 44)",
+    depo: "vedado", depoTxt: "resultados, decisões, casos concretos e listas de clientes não podem ser divulgados (Provimento 205/2021, arts. 4º, §2º, e 5º, §3º; Código, art. 42, IV)",
+    antes: "vedado", antesTxt: "não se aplica: resultados não podem ser divulgados (Provimento 205/2021, art. 4º, §2º)",
+    preco: "vedado", precoTxt: "honorários, formas de pagamento, gratuidade e descontos não podem ser citados (Provimento 205/2021, art. 3º, I)",
+    cta: "vedado", aval: false, sigilo: true,
+    extra: "Advocacia: chamadas para contratação (“contrate”, “me procure”) são vedadas, e contato e WhatsApp só de forma informativa (cartilha do Comitê Regulador; Provimento 205/2021, art. 4º, §3º); vedado prometer resultado, ostentar e usar expressões de autoengrandecimento (arts. 3º, IV, e 6º); impulsionar post é permitido se não for oferta de serviço (Anexo Único).",
+  }],
+  [/assistente social|assistentes sociais|servico social/, {
+    id: "servico-social", profissao: "Serviço Social", conselho: "CFESS", norma: "Código de Ética do/a Assistente Social (Res. CFESS 273/1993)", quem: "usuário", registro: "CRESS",
+    obrig: "número de registro no CRESS (art. 3º, b)",
+    depo: "vedado", depoTxt: "o sigilo cobre tudo o que for conhecido no atendimento (arts. 15 a 18), então usuários não devem ser expostos",
+    antes: "vedado", antesTxt: "não se aplica: vale o sigilo (arts. 15 a 18)",
+    preco: "livre", precoTxt: "",
+    cta: "condicionado", aval: false, sigilo: true,
+    extra: "Serviço social: o código não tem capítulo de publicidade; vale o sigilo e a vedação de declarações falaciosas (art. 4º, i).",
+  }],
+  [/psiquiatr|medic|cardiolog|dermatolog|pediatr|ginecolog|urolog|ortoped|otorrino|endocrin|oftalmolog|clinica de olhos|gastroenterolog|neurolog|oncolog|nefrolog|hemodialise|obstetric|geriatr|cirurgia plastica|anestesi|clinica do sono|clinica de imagem|pronto atendimento|laboratorio|home care/, {
+    id: "medicina", profissao: "Medicina", conselho: "CFM", norma: "Código de Ética Médica (com a Res. CFM 2.336/2023)", quem: "paciente", registro: "CRM",
+    obrig: "nome, número do CRM, a palavra MÉDICO e, se anunciar especialidade, o número do RQE, na página principal do perfil (Res. CFM 2.336/2023, arts. 4º e 6º)",
+    depo: "condicionado", depoTxt: "depoimentos devem ser sóbrios, sem adjetivos de superioridade nem promessa de resultado (art. 14, II, g); repostar elogio torna o conteúdo seu e não pode ser reiterado (art. 8º, §§3º e 4º)",
+    antes: "condicionado", antesTxt: "só com finalidade educativa: texto com indicações e complicações, imagens também de resultados insatisfatórios, sem edição, sem identificar o paciente e com autorização (art. 14, II); paciente identificável não pode ser exibido, mesmo com autorização (Código, art. 75)",
+    preco: "condicionado", precoTxt: "valor da consulta e formas de pagamento podem ser divulgados (art. 9º, VI), e descontos sem premiação ou venda casada (art. 9º, VIII); preço de procedimento não; sorteio e brinde são vedados (Código, art. 71)",
+    cta: "condicionado", aval: true, sigilo: true,
+    extra: "Medicina: vedado garantir, prometer ou insinuar bons resultados e ser sensacionalista ou autopromocional (Res. CFM 2.336/2023, art. 11, XII e XVI).",
+  }],
+  [/contab|contador/, {
+    id: "contabilidade", profissao: "Contabilidade", conselho: "CFC", norma: "Código de Ética do Contador (NBC PG 01)", quem: "cliente", registro: "CRC",
+    obrig: "nome, categoria e número do CRC em todo anúncio, e na organização contábil também o CNPJ (item 4, r)",
+    depo: "condicionado", depoTxt: "cliente só pode ser identificado ou listado com autorização dele (itens 5, o, e 6, d)",
+    antes: "livre", antesTxt: "",
+    preco: "condicionado", precoTxt: "a norma não proíbe preço, mas a publicidade deve ser moderada, discreta e sem mercantilização (itens 11 e 12)",
+    cta: "condicionado", aval: true, sigilo: true,
+    extra: "Contabilidade: vedadas afirmações desproporcionais, comparações depreciativas e ações que iludam terceiros (item 15).",
+  }],
+  [/\badministrador(?!a? de condominio)|administracao(?! predial)|consultoria administrativa/, {
+    id: "administracao", profissao: "Administração", conselho: "CFA", norma: "Código de Ética do Administrador (RN CFA 671/2025)", quem: "cliente", registro: "CRA",
+    obrig: "", depo: "livre", depoTxt: "", antes: "livre", antesTxt: "", preco: "livre", precoTxt: "",
+    cta: "livre", aval: true, sigilo: false,
+    extra: "Administração: o código não tem regra de publicidade; valem o sigilo (art. 5º, III) e a vedação de artifícios enganosos (art. 6º, XVIII).",
+  }],
+  [/economista|\beconomia|consultoria economica/, {
+    id: "economia", profissao: "Economia", conselho: "COFECON", norma: "Código de Ética do Economista (COFECON)", quem: "cliente", registro: "CORECON",
+    obrig: "", depo: "livre", depoTxt: "", antes: "livre", antesTxt: "", preco: "livre", precoTxt: "",
+    cta: "condicionado", aval: true, sigilo: true,
+    extra: "Economia: vedado divulgar informação de forma sensacionalista, promocional ou inverídica e anunciar título que não possa comprovar (item 5, p e q).",
+  }],
+  [/imobiliaria|corretor(a)? de imoveis|corretagem de imoveis|incorporadora|loteamento/, {
+    id: "corretagem", profissao: "Corretagem de Imóveis", conselho: "COFECI", norma: "Código de Ética do Corretor de Imóveis (Res. COFECI 326/1992)", quem: "cliente", registro: "CRECI",
+    obrig: "nome, a expressão “Corretor de Imóveis” e “CRECI nº” em toda divulgação, com pelo menos 25% do tamanho do nome; imobiliária usa “CRECI nº …-J” (Res. COFECI 1.065/2007)",
+    depo: "livre", depoTxt: "", antes: "livre", antesTxt: "", preco: "livre", precoTxt: "",
+    cta: "livre", aval: true, sigilo: false,
+    extra: "Corretagem: só anuncie imóvel com autorização escrita do proprietário (Lei 6.530/1978, art. 20) e com dados rigorosamente certos, sem anúncio capcioso (Código, arts. 4º e 6º).",
+  }],
+  [/representante comercial|representacao comercial|representantes comerciais/, {
+    id: "representacao", profissao: "Representação Comercial", conselho: "CONFERE", norma: "Código de Ética do Representante Comercial (Res. CONFERE 277/2004)", quem: "cliente", registro: "CORE",
+    obrig: "número da carteira profissional do CORE na propaganda (Lei 4.886/1965, art. 22)",
+    depo: "livre", depoTxt: "", antes: "livre", antesTxt: "", preco: "livre", precoTxt: "",
+    cta: "livre", aval: true, sigilo: false,
+    extra: "Representação comercial: vedado anunciar de forma imoderada que induza a erro e oferecer serviços em condições aviltantes (Código, art. 8º, §3º).",
+  }],
+  [/arquitet|urbanis/, {
+    id: "arquitetura", profissao: "Arquitetura e Urbanismo", conselho: "CAU", norma: "Código de Ética e Disciplina do CAU (Res. CAU/BR 52/2013)", quem: "cliente", registro: "CAU",
+    obrig: "nome, número do registro no CAU e a atividade em toda peça publicitária (Lei 12.378/2010, art. 14)",
+    depo: "livre", depoTxt: "",
+    antes: "condicionado", antesTxt: "obra ou projeto no imóvel do cliente só com consentimento prévio formal, informando cidade, UF e responsável técnico e dando crédito aos coautores (Guia Ético do CAU nas Mídias Sociais)",
+    preco: "condicionado", precoTxt: "honorários só quando o interessado solicitar, e escritório não deve divulgar preço (Regra 5.2.3; Guia Ético do CAU)",
+    cta: "livre", aval: true, sigilo: false,
+    extra: "Arquitetura: divulgue com veracidade, sem assumir autoria que não tenha (Regras 3.2.8 e 3.2.9).",
+  }],
+  [/engenh|agronom|geolog|geociencia|agrimensur|topograf/, {
+    id: "engenharia", profissao: "Engenharia, Agronomia e Geociências", conselho: "CONFEA", norma: "Código de Ética do Confea (Res. CONFEA 1.002/2002)", quem: "cliente", registro: "CREA",
+    obrig: "", depo: "livre", depoTxt: "", antes: "livre", antesTxt: "", preco: "livre", precoTxt: "",
+    cta: "livre", aval: true, sigilo: false,
+    extra: "Engenharia e agronomia: a publicidade deve ter informação certa, precisa e objetiva (art. 9º, III, c), sem honorários vis ou artifícios enganosos (art. 10, III); título e número da carteira são obrigatórios em trabalhos gráficos e orçamentos (Lei 5.194/1966, art. 14).",
+  }],
+  [/tecnico industrial|tecnicos industriais|tecnico em eletrotecnica|tecnico em mecanica|tecnico em seguranca/, {
+    id: "tecnico-industrial", profissao: "Técnico Industrial", conselho: "CFT", norma: "Código de Ética do Técnico Industrial (Res. CFT 206/2022)", quem: "cliente", registro: "CRT",
+    obrig: "", depo: "livre", depoTxt: "", antes: "livre", antesTxt: "", preco: "livre", precoTxt: "",
+    cta: "livre", aval: true, sigilo: false,
+    extra: "Técnico industrial: vedado usar artifícios enganosos para conquistar contratos (art. 50, III, c) e aviltar honorários (art. 59, IV).",
+  }],
+  [/tecnico agricola|tecnicos agricolas|agrotecnic/, {
+    id: "tecnico-agricola", profissao: "Técnico Agrícola", conselho: "CFTA", norma: "Código de Ética do Técnico Agrícola (Res. CFTA 62/2025)", quem: "cliente", registro: "CRTA",
+    obrig: "", depo: "livre", depoTxt: "", antes: "livre", antesTxt: "", preco: "livre", precoTxt: "",
+    cta: "livre", aval: true, sigilo: false,
+    extra: "Técnico agrícola: a publicidade deve trazer informação certa, precisa e objetiva (art. 8º, l), sem artifícios enganosos (art. 9º, XXI).",
+  }],
+  [/profissional da quimica|quimico responsavel|quimico industrial|analises quimicas|consultoria quimica|engenharia quimica/, {
+    id: "quimica", profissao: "Química", conselho: "CFQ", norma: "Código de Ética da Química (RN CFQ 311/2023)", quem: "cliente", registro: "CRQ",
+    obrig: "", depo: "livre", depoTxt: "", antes: "livre", antesTxt: "", preco: "livre", precoTxt: "",
+    cta: "livre", aval: true, sigilo: false,
+    extra: "Química: vedado conteúdo inverídico ou sensacionalista (art. 12, XIV) e publicidade que desonre a profissão, inclusive nas redes (art. 12, XX).",
+  }],
+  [/biolog/, {
+    id: "biologia", profissao: "Biologia", conselho: "CFBio", norma: "Código de Ética do Biólogo (Res. CFBio 2/2002)", quem: "cliente", registro: "CRBio",
+    obrig: "", depo: "livre", depoTxt: "", antes: "livre", antesTxt: "", preco: "livre", precoTxt: "",
+    cta: "livre", aval: true, sigilo: false,
+    extra: "Biologia: o código não tem regra de publicidade; vale não usar título ou especialidade que não possa comprovar (art. 28).",
+  }],
+  [/educacao fisica|personal trainer|preparador fisico|treinamento funcional/, {
+    id: "educacao-fisica", profissao: "Educação Física", conselho: "CONFEF", norma: "Código de Ética do CONFEF (Res. CONFEF 508/2023)", quem: "aluno", registro: "CREF",
+    obrig: "nome e número do CREF em toda publicidade, digital ou presencial (Res. CONFEF 508/2023, art. 4º)",
+    depo: "condicionado", depoTxt: "imagem e dados de aluno só com consentimento (Res. CONFEF 542/2024)",
+    antes: "condicionado", antesTxt: "com autorização do aluno e sem conteúdo tecnicamente infundado (Res. CONFEF 508/2023, art. 5º, XVII)",
+    preco: "livre", precoTxt: "",
+    cta: "livre", aval: true, sigilo: false,
+    extra: "Educação física: vedado publicar nas redes conteúdo tecnicamente infundado ou inapropriado (art. 5º, XVII) e oferecer serviços com aviltamento de honorários (art. 10, §2º).",
+  }],
+  [/bibliotec/, {
+    id: "biblioteconomia", profissao: "Biblioteconomia", conselho: "CFB", norma: "Código de Ética do Bibliotecário (Res. CFB 207/2018)", quem: "cliente", registro: "CRB",
+    obrig: "", depo: "livre", depoTxt: "", antes: "livre", antesTxt: "", preco: "livre", precoTxt: "",
+    cta: "livre", aval: true, sigilo: false,
+    extra: "Biblioteconomia: a publicidade deve ser digna (art. 5º, h) e o sigilo vale quando o assunto exigir (art. 5º, g).",
+  }],
+  [/museolog|museu/, {
+    id: "museologia", profissao: "Museologia", conselho: "COFEM", norma: "Código de Ética do Museólogo (Res. COFEM 63/2021)", quem: "cliente", registro: "COREM",
+    obrig: "", depo: "livre", depoTxt: "", antes: "livre", antesTxt: "", preco: "livre", precoTxt: "",
+    cta: "livre", aval: true, sigilo: false,
+    extra: "Museologia: o código não tem regra de publicidade; vale não usar título que não possa comprovar (art. 23) e o sigilo (art. 7º, IV).",
+  }],
+  [/estatistic/, {
+    id: "estatistica", profissao: "Estatística", conselho: "CONFE", norma: "Código de Ética do Estatístico (Res. CONFE 58/1976)", quem: "cliente", registro: "CONRE",
+    obrig: "", depo: "livre", depoTxt: "", antes: "livre", antesTxt: "", preco: "livre", precoTxt: "",
+    cta: "livre", aval: true, sigilo: true,
+    extra: "Estatística: vedado aviltar honorários ou fazer concorrência desleal (art. 12) e quebrar o sigilo dos clientes (art. 4º, c).",
+  }],
+  [/relacoes publicas/, {
+    id: "relacoes-publicas", profissao: "Relações Públicas", conselho: "CONFERP", norma: "Código de Ética dos Profissionais de Relações Públicas (CONFERP)", quem: "cliente", registro: "CONRERP",
+    obrig: "", depo: "condicionado", depoTxt: "a divulgação deve se limitar a informar habilidades, qualificações e condições de atendimento (art. 9º); se usar depoimento, só com autorização e sem exagero",
+    antes: "livre", antesTxt: "", preco: "livre", precoTxt: "",
+    cta: "condicionado", aval: true, sigilo: true,
+    extra: "Relações públicas: os serviços só podem ser divulgados com exatidão e dignidade (art. 9º), sem informação falsa ou enganosa (art. 2º, d).",
+  }],
 ];
 export function eticaDe(segmento: string): Etica | null {
   const t = (segmento || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
@@ -169,46 +372,56 @@ export function eticaDe(segmento: string): Etica | null {
   for (const [re, e] of ETICAS) if (re.test(t)) return e;
   return null;
 }
-// o que a Maranata entrega em cada área quando há código de ética (substitui o texto padrão da área)
-const ENTREGA_ETICA = (e: Etica): Record<string, string> => ({
-  instagram: `Criamos o Instagram profissional com bio, visual, registro (${e.registro}) e link para o WhatsApp, seguindo o ${e.norma}.`,
-  ig_frequencia: `Cuidamos do calendário e da produção de posts educativos do mês inteiro, dentro do ${e.norma}.`,
-  ig_formatos: `Roteirizamos, gravamos e editamos Reels educativos (dúvidas, explicações, bastidores do método), sem promessa de resultado nem divulgação de casos, conforme o ${e.norma}.`,
-  ig_engajamento: `Criamos conteúdos educativos, caixas de pergunta e enquetes que geram conversa de forma natural, sem "comente QUERO", sorteio ou promoção, e respondemos os comentários com sigilo.`,
-  ig_legendas: `Escrevemos legendas informativas, que terminam apenas com o canal de contato de forma discreta, sem apelo de venda, urgência, promoção ou promessa de resultado.`,
-  ig_link: "Configuramos o link da bio direto para o WhatsApp ou a agenda, com mensagem de atendimento clara e sem apelo comercial.",
-  ig_bio: `Reescrevemos nome e bio com a especialidade, a cidade e o número de registro (${e.registro}), como a norma exige, para você ser encontrado e passar confiança.`,
-  ig_conta: "Deixamos a conta profissional configurada, com categoria, botões de contato e estatísticas ativos.",
-  ig_fixados: `Montamos os posts fixados com apresentação e currículo do profissional, o registro (${e.registro}) e o conteúdo educativo de maior alcance, sem depoimentos nem resultados de ${plq(e.quem)}.`,
-  ig_destaques: "Criamos os destaques Sobre mim, Dúvidas frequentes, Como funciona o atendimento e Onde fica, que respondem o essencial sem expor ninguém.",
-  ig_prova: e.rigor === "estrito" ? `Mostramos autoridade de forma ética: formação, especialização, conteúdo educativo e participação em eventos. Sem depoimentos, antes e depois ou casos de ${plq(e.quem)}, que o ${e.norma} restringe.` : `Mostramos autoridade de forma ética: formação, especialização, conteúdo educativo e participação em eventos. Evitamos depoimentos, antes e depois e casos de ${plq(e.quem)}; quando houver, só com autorização por escrito e sem expor ninguém, conforme o ${e.norma}.`,
-  google_perfil: e.rigor === "estrito" ? `Otimizamos o seu Perfil da Empresa (categoria, horário, links e posts informativos) com fotos de fachada, ambiente e equipe, sem fotos de ${plq(e.quem)} ou de antes e depois.` : `Otimizamos o seu Perfil da Empresa (categoria, horário, links e posts informativos) com fotos reais de fachada, ambiente, equipe e trabalhos, com autorização de quem aparece.`,
-  avaliacoes: `Cuidamos da reputação no Google dentro do ${e.norma}: respondemos as avaliações com sigilo, sem confirmar atendimento e sem expor ${e.quem}, e não pedimos nem divulgamos depoimentos.`,
-  busca: "Trabalhamos perfil completo, categoria certa e conteúdo informativo local para levar o seu perfil ao topo do Maps na sua cidade, sem promoções.",
-  site: `Criamos (ou refazemos) o seu site rápido no celular, com serviços, formação, registro (${e.registro}), mapa e botões de WhatsApp e agenda, sem depoimentos, promoções ou promessa de resultado.`,
-  conexao: "Ligamos Instagram, Google e site num caminho único até o seu WhatsApp, sem cliente se perdendo no meio.",
-  tiktok: `Adaptamos Reels educativos para o TikTok e cuidamos da frequência, sem humor que exponha ${plq(e.quem)} e sem promessa de resultado, conforme o ${e.norma}.`,
-  atendimento: `Configuramos o WhatsApp Business com respostas rápidas e agendamento online, e, se fizer sentido, anúncios apenas informativos, sem preço, promoção ou promessa de resultado, como pede o ${e.norma}.`,
-});
+// o registro no texto: obrigatório pela norma, ou boa prática quando a norma não exige em anúncio
+const regFrase = (e: Etica) => (e.obrig ? ` Incluímos o que a norma exige: ${e.obrig}.` : ` Incluímos o número de registro (${e.registro}), como boa prática.`);
+
+// o que a Maranata entrega em cada área quando há código de ética (substitui o texto padrão só onde a regra muda algo)
+const ENTREGA_ETICA = (e: Etica): Record<string, string> => {
+  const o: Record<string, string> = {
+    instagram: `Criamos o Instagram profissional com bio, visual e link para o WhatsApp, seguindo o ${e.norma}.${regFrase(e)}`,
+    ig_bio: `Reescrevemos nome e bio com a especialidade e a cidade, para você ser encontrado e passar confiança.${regFrase(e)}`,
+    site: `Criamos (ou refazemos) o seu site rápido no celular, com serviços, formação, mapa e botões de WhatsApp e agenda${e.depo === "vedado" ? ", sem depoimentos" : ""}.${regFrase(e)}`,
+  };
+  if (e.cta !== "livre") {
+    o.ig_engajamento = `Criamos conteúdos educativos, caixas de pergunta e enquetes que geram conversa de forma natural, sem "comente QUERO", sorteio ou promoção${e.sigilo ? ", e respondemos os comentários com sigilo" : ""}.`;
+    o.ig_legendas = e.cta === "vedado"
+      ? "Escrevemos legendas informativas, que terminam apenas com o canal de contato, sem chamada para contratação, urgência ou promoção."
+      : "Escrevemos legendas informativas, cada uma com uma chamada discreta para agendar ou falar no WhatsApp, sem apelo promocional ou urgência.";
+    o.ig_link = "Configuramos o link da bio direto para o WhatsApp ou a agenda, com mensagem de atendimento clara e sem apelo comercial.";
+    o.atendimento = `Configuramos o WhatsApp Business com respostas rápidas e agendamento online e, se fizer sentido, anúncios informativos dentro do ${e.norma}.`;
+  }
+  if (e.depo === "vedado") {
+    o.ig_prova = `Mostramos autoridade de forma ética: formação, especialização, conteúdo educativo e participação em eventos, sem depoimentos nem casos de ${plq(e.quem)}.`;
+    o.ig_fixados = `Montamos os posts fixados com apresentação e currículo do profissional, o registro (${e.registro}) e o conteúdo educativo de maior alcance.`;
+    o.ig_destaques = "Criamos os destaques Sobre mim, Dúvidas frequentes, Como funciona o atendimento e Onde fica, que respondem o essencial sem expor ninguém.";
+    o.ig_formatos = `Roteirizamos, gravamos e editamos Reels educativos (dúvidas, explicações, bastidores do método), sem casos de ${plq(e.quem)} e sem promessa de resultado.`;
+    o.tiktok = `Adaptamos Reels educativos para o TikTok e cuidamos da frequência, sem expor ${plq(e.quem)} e sem promessa de resultado.`;
+  } else if (e.depo === "condicionado") {
+    o.ig_prova = `Publicamos prova do trabalho dentro da norma: ${e.depoTxt}.`;
+  }
+  if (e.sigilo || e.antes === "vedado") o.google_perfil = `Otimizamos o seu Perfil da Empresa (categoria, horário, links e posts informativos) com fotos de fachada, ambiente e equipe, sem fotos de ${plq(e.quem)}.`;
+  if (!e.aval) o.avaliacoes = `Cuidamos da reputação no Google dentro do ${e.norma}: perfil completo e respostas com sigilo, sem confirmar atendimento, sem pedir nem divulgar depoimentos.`;
+  else if (e.sigilo) o.avaliacoes = `Montamos o convite para avaliar no Google, sem oferecer nada em troca, e respondemos cada avaliação com sigilo, sem confirmar atendimento nem expor ${e.quem}.`;
+  return o;
+};
 const ENTREGA_ACAO_ETICA = (e: Etica): [RegExp, string][] => [
-  [/^Criar o Instagram profissional/, `Criamos o perfil do zero: nome, bio com especialidade e registro (${e.registro}), visual e link para o WhatsApp, com os primeiros posts educativos.`],
-  [/^Revisar posts com depoimentos/, `Revisamos o perfil, retiramos ou ajustamos o que o código de ética restringe ou exige autorizar e deixamos um padrão de conteúdo educativo, seguro para o seu registro (${e.registro}).`],
+  [/^Criar o Instagram profissional/, `Criamos o perfil do zero: nome, bio com especialidade, visual e link para o WhatsApp, com os primeiros posts já no ar.${regFrase(e)}`],
+  [/^Revisar posts com depoimentos/, `Revisamos o perfil, retiramos ou ajustamos o que o ${e.norma} não permite e deixamos um padrão de conteúdo educativo.`],
   [/^Publicar 1 conteúdo educativo/, "Planejamos, escrevemos e publicamos 1 conteúdo educativo por semana (carrossel, Reels ou artigo), mostrando a sua autoridade sem expor ninguém."],
-  [/^Gerar conversa com conteúdo educativo/, "Criamos caixas de pergunta, enquetes e conteúdos que convidam à dúvida, e respondemos tudo com sigilo, sem sorteio, promoção ou apelo."],
+  [/^Publicar 1 resultado ou depoimento/, `Coletamos e publicamos 1 prova por semana dentro da norma: ${e.depoTxt || "com autorização do cliente"}.`],
+  [/^Gerar conversa com conteúdo educativo/, `Criamos caixas de pergunta, enquetes e conteúdos que convidam à dúvida, e respondemos tudo${e.sigilo ? " com sigilo" : ""}, sem sorteio, promoção ou apelo.`],
   [/^Fechar a legenda com o canal de contato/, "Escrevemos todas as legendas informativas, terminando só com o canal de contato, de forma discreta."],
-  [/^Fixar 3 posts/, "Criamos os 3 fixados: quem é o profissional (formação e registro), como funciona o atendimento e o conteúdo educativo de maior alcance."],
+  [/^Colocar uma chamada discreta/, "Escrevemos todas as legendas com uma chamada discreta para agendar ou falar no WhatsApp, sem apelo promocional."],
+  [/^Fixar 3 posts: apresentação, atendimento/, "Criamos os 3 fixados: quem é o profissional (formação e registro), como funciona o atendimento e o conteúdo educativo de maior alcance."],
   [/^Criar os destaques Sobre mim/, "Desenhamos e publicamos os destaques Sobre mim, Dúvidas frequentes, Como funciona o atendimento e Onde fica."],
-  [/^Cuidar da reputação no Google/, `Montamos a rotina de reputação do Perfil da Empresa: perfil completo, respostas éticas (sem confirmar atendimento) e monitoramento, sem pedir nem divulgar depoimentos, conforme o ${e.norma}.`],
-  [/^Responder as avaliações negativas/, "Respondemos com cordialidade e sigilo, sem confirmar que a pessoa é atendida nem discutir o caso, e convidamos a conversar por canal privado."],
-  [/^Responder todas as avaliações/, "Respondemos as avaliações com cordialidade e sigilo, sem confirmar atendimento nem expor detalhes."],
-  [/^Recuperar a nota/, "Tratamos as críticas com respostas éticas e sigilosas e melhoramos o perfil, sem pedir nem incentivar depoimentos."],
-  [/^Subir de 10 a 15 fotos/, e.rigor === "estrito" ? `Selecionamos e publicamos fotos de fachada, ambiente e equipe, sem ${plq(e.quem)}, sem antes e depois e sem resultados.` : `Selecionamos e publicamos fotos reais de fachada, ambiente, equipe e trabalhos, com autorização de quem aparece e sem antes e depois que induza a erro.`],
-  [/^Publicar 2 Reels/, "Roteirizamos, gravamos ou editamos 2 Reels educativos por semana, com gancho nos primeiros segundos e legenda na tela, sem promessa de resultado."],
-  [/^Entrar no top 3/, "Rodamos o plano de visibilidade local (perfil completo, categoria certa e conteúdo informativo) e medimos a posição todo mês, sem pedir depoimentos nem fazer promoções."],
-  [/^Reescrever nome e bio/, `Reescrevemos nome e bio com especialidade, cidade, número do ${e.registro} e um canal de contato, sem apelo comercial.`],
-  [/^Criar um site próprio/, `Criamos o seu site, rápido no celular, com serviços, formação, registro (${e.registro}), mapa e botões de WhatsApp e agendamento, sem depoimentos nem promoções.`],
-  [/^Postar no TikTok/, "Adaptamos os seus Reels educativos para o TikTok e publicamos por você, sem expor ninguém."],
-  [/^Avaliar anúncios apenas informativos/, `Estruturamos anúncios apenas informativos, sem preço, promoção ou promessa de resultado, dentro do ${e.norma}.`],
+  [/^Cuidar da reputação no Google/, `Montamos a rotina de reputação do Perfil da Empresa: perfil completo, respostas com sigilo (sem confirmar atendimento) e monitoramento, sem pedir nem divulgar depoimentos, conforme o ${e.norma}.`],
+  [/^Pedir avaliação no Google|^Voltar a receber avaliações/, `Montamos o convite para avaliar no Google logo depois do atendimento, sem oferecer nada em troca${e.sigilo ? ", e respondemos com sigilo, sem confirmar atendimento" : ""}.`],
+  [/^Responder as avaliações negativas/, e.sigilo ? "Respondemos com cordialidade e sigilo, sem confirmar que a pessoa é atendida nem discutir o caso, e convidamos a conversar por canal privado." : "Respondemos cada crítica com o tom certo, transformando a reclamação em prova de cuidado."],
+  [/^Responder todas as avaliações/, e.sigilo ? "Respondemos as avaliações com cordialidade e sigilo, sem confirmar atendimento nem expor detalhes." : "Respondemos todas as avaliações, as antigas e as novas, com a voz da sua marca."],
+  [/^Subir de 10 a 15 fotos/, e.sigilo || e.antes === "vedado" ? `Selecionamos e publicamos fotos de fachada, ambiente e equipe, sem ${plq(e.quem)}.` : "Selecionamos e publicamos fotos reais de fachada, ambiente, equipe e trabalhos, com autorização de quem aparece."],
+  [/^Reescrever nome e bio/, `Reescrevemos nome e bio com especialidade, cidade e um canal de contato.${regFrase(e)}`],
+  [/^Criar um site próprio/, `Criamos o seu site, rápido no celular, com serviços, formação, mapa e botões de WhatsApp e agendamento.${regFrase(e)}`],
+  [/^Avaliar anúncios dentro da norma/, `Estruturamos anúncios dentro do ${e.norma}${e.precoTxt ? `: ${e.precoTxt}` : ""}.`],
 ];
 
 export function auditar(d: any, respostas: Record<string, string>, ctx: { negocio: string; segmento: string; cidade: string }) {
@@ -230,7 +443,7 @@ export function auditar(d: any, respostas: Record<string, string>, ctx: { negoci
   const concComSite = concs.filter((x) => x.tem_site).length;
   const cidadeCurta = ctx.cidade.split(/[-,/]/)[0].trim();
   const etAll = eticaDe(ctx.segmento); // profissão com conselho de classe
-  const et = etAll; // todas as profissões com conselho seguem o código de ética: troca depoimento, antes e depois, "comente QUERO", preço e pedido de avaliação
+  const et = etAll; // regras da profissão: depo, antes, preco, cta, aval e sigilo decidem cada recomendação
   const quemE = et ? et.quem : "cliente";
 
   // ======================= INSTAGRAM =======================
@@ -291,9 +504,9 @@ export function auditar(d: any, respostas: Record<string, string>, ctx: { negoci
         encontrei: `Média de ${dec(ig.media_interacoes)} interações (curtidas e comentários) nos ${ig.posts_media_considerados} posts mais recentes` +
           (e !== null ? `, o equivalente a ${dec(e)}% dos seguidores.` : ".") +
           ` ${ig.posts_sem_comentario} deles não tiveram nenhum comentário; o máximo num post foi ${pl(ig.max_comentarios, "comentário", "comentários")}.`,
-        fazer: et ? "Fazer posts educativos que convidam à dúvida (caixa de pergunta, enquete), sem pedir comentário em troca de oferta, sorteio ou promoção, e responder os comentários com sigilo."
+        fazer: et && et.cta !== "livre" ? "Fazer posts educativos que convidam à dúvida (caixa de pergunta, enquete), sem pedir comentário em troca de oferta, sorteio ou promoção, e responder os comentários com sigilo."
           : "Terminar 1 de cada 3 posts com uma pergunta ou com \"comente QUERO\", responder todos os comentários na primeira hora e voltar aos Reels." });
-      if (nota < 6) acao({ titulo: et ? "Gerar conversa com conteúdo educativo, caixa de pergunta e enquete" : "Puxar conversa nos posts com pergunta ou \"comente QUERO\"", motivo: `A média é de ${dec(ig.media_interacoes)} interações por post e ${ig.posts_sem_comentario} dos últimos ${ig.posts_media_considerados} ficaram sem comentário.`, prioridade: "Média", prazo: "Esta semana", peso: 40, area: "ig_engajamento" });
+      if (nota < 6) acao({ titulo: et && et.cta !== "livre" ? "Gerar conversa com conteúdo educativo, caixa de pergunta e enquete" : "Puxar conversa nos posts com pergunta ou \"comente QUERO\"", motivo: `A média é de ${dec(ig.media_interacoes)} interações por post e ${ig.posts_sem_comentario} dos últimos ${ig.posts_media_considerados} ficaram sem comentário.`, prioridade: "Média", prazo: "Esta semana", peso: 40, area: "ig_engajamento" });
     }
     // ---- Legendas e chamadas
     {
@@ -303,12 +516,13 @@ export function auditar(d: any, respostas: Record<string, string>, ctx: { negoci
       if ((ig.legenda_media ?? 0) < 60) nota -= 1;
       if ((ig.hashtags_media ?? 0) > 15) nota -= 1;
       area({ chave: "ig_legendas", grupo: "instagram", nome: "Legendas e chamadas", nota: clamp10(nota),
-        encontrei: `${cta} dos ${n} posts recentes ${vb(cta, "termina", "terminam")} com ${et ? "um canal de contato (agendar, WhatsApp, link da bio)" : "uma chamada para ação (agendar, chamar no WhatsApp, link da bio, comentar)"}. Legenda média de ${fmt(ig.legenda_media)} caracteres e ${dec(ig.hashtags_media)} hashtags por post.`,
-        fazer: et ? "Fechar a legenda só com o canal de contato, de forma discreta e informativa, sem apelo de venda, urgência, promoção ou promessa de resultado."
+        encontrei: `${cta} dos ${n} posts recentes ${vb(cta, "termina", "terminam")} com ${et && et.cta === "vedado" ? "um canal de contato (agendar, WhatsApp, link da bio)" : "uma chamada para ação (agendar, chamar no WhatsApp, link da bio, comentar)"}. Legenda média de ${fmt(ig.legenda_media)} caracteres e ${dec(ig.hashtags_media)} hashtags por post.`,
+        fazer: et && et.cta === "vedado" ? "Fechar a legenda só com o canal de contato, de forma informativa, sem chamada para contratação, urgência, promoção ou promessa de resultado."
+          : et && et.cta === "condicionado" ? "Fechar a legenda com uma chamada discreta, como \"agende pelo link da bio\", sem apelo promocional, urgência ou promessa de resultado."
           : pct < 60
           ? "Fechar toda legenda com uma única chamada clara, como \"agende pelo link da bio\" ou \"chame no WhatsApp\". Uma chamada só, no final."
           : "Manter a chamada no final e variar o formato: pergunta, \"comente\" ou link da bio." });
-      if (pct < 40) acao({ titulo: et ? "Fechar a legenda com o canal de contato, de forma discreta" : "Colocar uma chamada para ação no fim de toda legenda", motivo: `Só ${cta} dos ${n} posts recentes ${vb(cta, "diz", "dizem")} ao cliente o que fazer depois de ler.`, prioridade: "Média", prazo: "Esta semana", peso: 38, area: "ig_legendas" });
+      if (pct < 40) acao({ titulo: et && et.cta === "vedado" ? "Fechar a legenda com o canal de contato, de forma discreta" : et && et.cta === "condicionado" ? "Colocar uma chamada discreta para agendar no fim das legendas" : "Colocar uma chamada para ação no fim de toda legenda", motivo: `Só ${cta} dos ${n} posts recentes ${vb(cta, "diz", "dizem")} ao cliente o que fazer depois de ler.`, prioridade: "Média", prazo: "Esta semana", peso: 38, area: "ig_legendas" });
     }
     // ---- Link da bio
     {
@@ -338,7 +552,7 @@ export function auditar(d: any, respostas: Record<string, string>, ctx: { negoci
       const nomeComPalavra = seg0.length > 3 && new RegExp(seg0, "i").test(nomeCampo.normalize("NFD").replace(/[̀-ͯ]/g, ""));
       let nota = 3 + (bio.length >= 60 ? 2 : bio.length >= 20 ? 1 : 0) + (temCta ? 2 : 0) + (temCidade ? 2 : 0) + (nomeComPalavra ? 1 : 0);
       nota = clamp10(nota);
-      const faltas = [!temCidade && "a cidade", !temCta && (et ? "um canal de contato" : "uma chamada para agendar"), bio.length < 60 && "o que você faz e para quem"].filter(Boolean) as string[];
+      const faltas = [!temCidade && "a cidade", !temCta && (et && et.cta === "vedado" ? "um canal de contato" : "uma chamada para agendar"), bio.length < 60 && "o que você faz e para quem"].filter(Boolean) as string[];
       area({ chave: "ig_bio", grupo: "instagram", nome: "Nome e bio", nota,
         encontrei: (bio ? `Bio atual: "${bio.replace(/\n+/g, " / ").slice(0, 160)}${bio.length > 160 ? "…" : ""}".` : "A bio está vazia.") +
           (faltas.length ? ` Falta ${juntar(faltas)}.` : " Ela diz o que você faz, onde e como chamar.") +
@@ -362,9 +576,9 @@ export function auditar(d: any, respostas: Record<string, string>, ctx: { negoci
       const nota = f >= 3 ? 9 : f === 2 ? 7 : f === 1 ? 5 : 3;
       area({ chave: "ig_fixados", grupo: "instagram", nome: "Posts fixados", nota,
         encontrei: f ? `${pl(f, "post fixado", "posts fixados")} no topo do perfil${f < 3 ? `; ${3 - f === 1 ? "sobra 1 vaga" : `sobram ${3 - f} vagas`}` : ""}.` : "Nenhum post fixado: quem visita o perfil vê só os últimos posts, não os melhores.",
-        fazer: et ? `Fixar 3 posts: quem é o profissional (formação e registro (${et.registro})), como funciona o atendimento e o conteúdo educativo com mais alcance.`
+        fazer: et && et.depo === "vedado" ? `Fixar 3 posts: quem é o profissional (formação e registro (${et.registro})), como funciona o atendimento e o conteúdo educativo com mais alcance.`
           : "Fixar 3 posts: um que explica o que você faz e para quem, um com resultado ou depoimento de cliente e o Reels com mais alcance." });
-      if (f < 2) acao({ titulo: et ? "Fixar 3 posts: apresentação, atendimento e o conteúdo educativo mais visto" : "Fixar 3 posts que vendem: apresentação, resultado e o Reels mais visto", motivo: "Os fixados são a primeira coisa que um cliente novo vê no perfil.", prioridade: "Média", prazo: "Hoje", peso: 32, area: "ig_fixados" });
+      if (f < 2) acao({ titulo: et && et.depo === "vedado" ? "Fixar 3 posts: apresentação, atendimento e o conteúdo educativo mais visto" : "Fixar 3 posts que vendem: apresentação, resultado e o Reels mais visto", motivo: "Os fixados são a primeira coisa que um cliente novo vê no perfil.", prioridade: "Média", prazo: "Hoje", peso: 32, area: "ig_fixados" });
     }
     // ---- Destaques
     {
@@ -373,21 +587,21 @@ export function auditar(d: any, respostas: Record<string, string>, ctx: { negoci
         const nota = h >= 5 ? 8 : h >= 3 ? 7 : h >= 1 ? 5 : 3;
         area({ chave: "ig_destaques", grupo: "instagram", nome: "Destaques", nota,
           encontrei: h ? `O perfil tem ${pl(h, "destaque", "destaques")}.` : "O perfil não tem destaques: os stories somem em 24 horas e não ficam como vitrine.",
-          fazer: et ? "Organizar os destaques em: Sobre mim, Dúvidas frequentes, Como funciona o atendimento e Onde fica, sem resultados nem depoimentos."
-            : "Organizar os destaques em: Serviços e preços, Resultados, Depoimentos, Como agendar e Onde fica." });
-        if (h < 3) acao({ titulo: et ? "Criar os destaques Sobre mim, Dúvidas, Como funciona o atendimento e Onde fica" : "Criar os destaques Serviços, Resultados, Depoimentos e Como agendar", motivo: h ? `Hoje são ${h}; os destaques respondem as dúvidas antes da conversa.` : "Hoje não há nenhum; os destaques respondem as dúvidas antes da conversa.", prioridade: "Média", prazo: "15 dias", peso: 24, area: "ig_destaques" });
+          fazer: et && et.depo === "vedado" ? "Organizar os destaques em: Sobre mim, Dúvidas frequentes, Como funciona o atendimento e Onde fica, sem resultados nem depoimentos."
+            : et && et.preco !== "livre" ? "Organizar os destaques em: Serviços, Resultados, Depoimentos (com autorização), Como agendar e Onde fica." : "Organizar os destaques em: Serviços e preços, Resultados, Depoimentos, Como agendar e Onde fica." });
+        if (h < 3) acao({ titulo: et && et.depo === "vedado" ? "Criar os destaques Sobre mim, Dúvidas, Como funciona o atendimento e Onde fica" : "Criar os destaques Serviços, Resultados, Depoimentos e Como agendar", motivo: h ? `Hoje são ${h}; os destaques respondem as dúvidas antes da conversa.` : "Hoje não há nenhum; os destaques respondem as dúvidas antes da conversa.", prioridade: "Média", prazo: "15 dias", peso: 24, area: "ig_destaques" });
       }
     }
     // ---- Prova e resultados
     {
       const pv = ig.posts_com_prova || 0, n = ig.posts_analisados || 0;
-      if (et) {
+      if (et && et.depo === "vedado") {
         // com código de ética, divulgar resultado, depoimento ou caso de cliente é o risco, não a virtude
         const nota = pv === 0 ? 9 : pv === 1 ? 6 : pv <= 3 ? 4 : 2;
         area({ chave: "ig_prova", grupo: "instagram", nome: "Autoridade e conteúdo ético", nota,
           encontrei: pv === 0
             ? `Nenhum dos ${n} posts recentes parece divulgar resultado, depoimento ou ${quemE} atendido. Isso está de acordo com o ${et.norma}. O próximo passo é reforçar a autoridade com conteúdo educativo.`
-            : `${pv} dos ${n} posts recentes ${vb(pv, "parece falar", "parecem falar")} de resultado, depoimento ou ${quemE} atendido. O ${et.norma} ${rest(et)} esse tipo de divulgação; vale revisar ${vb(pv, "o post", "os posts")}.`,
+            : `${pv} dos ${n} posts recentes ${vb(pv, "parece falar", "parecem falar")} de resultado, depoimento ou ${quemE} atendido. O ${et.norma} não permite esse tipo de divulgação; vale revisar ${vb(pv, "o post", "os posts")}.`,
           fazer: "" });
         if (pv > 0) acao({ titulo: `Revisar posts com depoimentos ou resultados de ${plq(quemE)}`, motivo: `${pv} dos ${n} posts recentes ${vb(pv, "parece divulgar", "parecem divulgar")} resultado, depoimento ou ${quemE}; isso merece revisão frente ao ${et.norma}.`, prioridade: "Alta", prazo: "Hoje", peso: 74, area: "ig_prova" });
         else acao({ titulo: "Publicar 1 conteúdo educativo por semana", motivo: "Conteúdo educativo é a forma ética de mostrar autoridade e ser lembrado na hora da escolha.", prioridade: "Média", prazo: "7 dias", peso: 34, area: "ig_prova" });
@@ -396,7 +610,7 @@ export function auditar(d: any, respostas: Record<string, string>, ctx: { negoci
       area({ chave: "ig_prova", grupo: "instagram", nome: "Prova e resultados", nota,
         encontrei: `${pv} dos ${n} posts recentes ${vb(pv, "fala", "falam")} de resultado, depoimento ou cliente atendido.` + (pv === 0 ? " O perfil mostra o serviço, mas não a prova de que ele funciona." : ""),
         fazer: "Publicar 1 prova por semana: antes e depois, depoimento em vídeo ou print de avaliação do Google, sempre com autorização do cliente." });
-      if (pv < 2) acao({ titulo: "Publicar 1 resultado ou depoimento de cliente por semana", motivo: `Só ${pv} dos ${n} posts recentes ${vb(pv, "mostra", "mostram")} prova; é o que convence quem ainda não te conhece.`, prioridade: pv === 0 ? "Alta" : "Média", prazo: "7 dias", peso: pv === 0 ? 50 : 36, area: "ig_prova" });
+      if (pv < 2) acao({ titulo: et && et.id === "medicina" ? "Publicar 1 conteúdo educativo por semana" : "Publicar 1 resultado ou depoimento de cliente por semana", motivo: `Só ${pv} dos ${n} posts recentes ${vb(pv, "mostra", "mostram")} prova; é o que convence quem ainda não te conhece.`, prioridade: pv === 0 ? "Alta" : "Média", prazo: "7 dias", peso: pv === 0 ? 50 : 36, area: "ig_prova" });
       }
     }
   }
@@ -431,7 +645,7 @@ export function auditar(d: any, respostas: Record<string, string>, ctx: { negoci
         if (g.fechado) acao({ titulo: "Corrigir o status de \"fechado\" no Google", motivo: "O Google está mostrando a empresa como fechada para quem pesquisa.", prioridade: "Alta", prazo: "Hoje", peso: 100, area: "google_perfil" });
         if (g.reivindicado === false) acao({ titulo: "Reivindicar o Perfil da Empresa no Google", motivo: "Sem reivindicar, você não controla fotos, horário e respostas, e qualquer pessoa pode sugerir alterações.", prioridade: "Alta", prazo: "Hoje", peso: 85, area: "google_perfil" });
         if (!g.site) acao({ titulo: "Ligar o site ou o WhatsApp ao Perfil do Google", motivo: "Quem te encontra no Maps não tem para onde clicar além de ligar.", prioridade: "Alta", prazo: "Hoje", peso: 60, area: "google_perfil" });
-        if ((g.fotos ?? 99) < 10) acao({ titulo: "Subir de 10 a 15 fotos no Perfil do Google", motivo: `Hoje são ${pl(g.fotos ?? 0, "foto", "fotos")} no perfil; ${et && et.rigor === "estrito" ? "fachada, ambiente e equipe passam confiança a quem encontra você no Maps" : "fachada, ambiente, equipe e trabalhos prontos fazem o cliente escolher você no Maps"}.`, prioridade: "Média", prazo: "7 dias", peso: 40, area: "google_perfil" });
+        if ((g.fotos ?? 99) < 10) acao({ titulo: "Subir de 10 a 15 fotos no Perfil do Google", motivo: `Hoje são ${pl(g.fotos ?? 0, "foto", "fotos")} no perfil; ${et && (et.sigilo || et.antes === "vedado") ? "fachada, ambiente e equipe passam confiança a quem encontra você no Maps" : "fachada, ambiente, equipe e trabalhos prontos fazem o cliente escolher você no Maps"}.`, prioridade: "Média", prazo: "7 dias", peso: 40, area: "google_perfil" });
       }
       // ---- Avaliações
       {
@@ -456,10 +670,10 @@ export function auditar(d: any, respostas: Record<string, string>, ctx: { negoci
         if ((rel !== null && rel < 0.6) || g.avaliacoes < 20) acao({ titulo: "Pedir avaliação no Google a todo cliente atendido", motivo: mediaAvalConc ? `São ${fmt(g.avaliacoes)} avaliações contra ${fmt(Math.round(mediaAvalConc))} em média dos concorrentes; volume de avaliações pesa na posição do Maps.` : `São ${fmt(g.avaliacoes)} avaliações; volume pesa na posição do Maps e na confiança.`, prioridade: "Alta", prazo: "Esta semana", peso: 70, area: "avaliacoes" });
         if (ult !== null && ult > 30 && !((rel !== null && rel < 0.6) || g.avaliacoes < 20)) acao({ titulo: "Voltar a receber avaliações toda semana", motivo: `A última avaliação é de ${pl(ult, "dia", "dias")} atrás; avaliações paradas passam a impressão de movimento fraco.`, prioridade: "Média", prazo: "Esta semana", peso: 46, area: "avaliacoes" });
         if (tr !== null && tr < 50 && !g.negativas_sem_resposta) acao({ titulo: "Responder todas as avaliações do Google", motivo: `Só ${tr}% das avaliações recentes têm resposta.`, prioridade: "Média", prazo: "Esta semana", peso: 42, area: "avaliacoes" });
-        if (et) {
+        if (et && !et.aval) {
           // não pedimos nem incentivamos avaliação: troca os pedidos por reputação ética
           for (let i = acoes.length - 1; i >= 0; i--) if (/^(Pedir avaliação|Voltar a receber avaliações)/.test(acoes[i].titulo)) acoes.splice(i, 1);
-          if ((rel !== null && rel < 0.6) || g.avaliacoes < 20) acao({ titulo: "Cuidar da reputação no Google dentro do código de ética", motivo: `Avaliações pesam no Maps, mas o ${et.norma} ${et.rigor === "estrito" ? "restringe" : "pede cautela ao"} pedir ou divulgar depoimentos; o caminho é perfil completo e respostas éticas.`, prioridade: "Média", prazo: "Esta semana", peso: 46, area: "avaliacoes" });
+          if ((rel !== null && rel < 0.6) || g.avaliacoes < 20) acao({ titulo: "Cuidar da reputação no Google dentro do código de ética", motivo: `Avaliações pesam no Maps, mas pelo ${et.norma} não é recomendado pedir ou divulgar depoimentos; o caminho é perfil completo e respostas com sigilo.`, prioridade: "Média", prazo: "Esta semana", peso: 46, area: "avaliacoes" });
         }
         if (n !== null && n < 4 && g.avaliacoes > 0) acao({ titulo: "Recuperar a nota do Google acima de 4 estrelas", motivo: `A nota é ${dec(n)}; a maioria dos consumidores descarta empresas abaixo de 4.`, prioridade: "Alta", prazo: "15 dias", peso: 88, area: "avaliacoes" });
       }
@@ -483,7 +697,7 @@ export function auditar(d: any, respostas: Record<string, string>, ctx: { negoci
     if (!s.tem_site) {
       const como = s.tipo === "link_bio" ? "um agregador de links" : s.tipo === "whatsapp" ? "só um link de WhatsApp" : s.tipo === "rede_social" ? "só as redes sociais" : null;
       area({ chave: "site", grupo: "site", nome: "Site", nota: s.tipo === "link_bio" ? 2 : 1,
-        encontrei: `Não encontramos um site próprio${como ? `: hoje você usa ${como}` : ""}. Quem te encontra no Google não tem uma página oficial com ${et ? "serviços, formação, registro profissional" : "serviços, preços, fotos"}, localização e botão de agendar.` +
+        encontrei: `Não encontramos um site próprio${como ? `: hoje você usa ${como}` : ""}. Quem te encontra no Google não tem uma página oficial com ${et && et.preco !== "livre" ? "serviços, formação, registro profissional" : "serviços, preços, fotos"}, localização e botão de agendar.` +
           (concs.length ? ` ${concComSite} de ${concs.length} concorrentes da busca têm site.` : ""),
         fazer: "Ter uma página própria, rápida no celular, com serviços, preços, fotos, mapa e botão de WhatsApp e de agendamento. É o que confirma a empresa para o Google e para as IAs que recomendam empresas." });
       acao({ titulo: "Criar um site próprio com botão de WhatsApp e agendamento", motivo: concs.length ? `${concComSite} de ${concs.length} concorrentes da busca já têm; sem site, você depende só do Instagram e do Maps.` : "Sem site, você depende só do Instagram e do Maps para ser encontrado.", prioridade: "Alta", prazo: "15 dias", peso: 82, area: "site" });
@@ -504,7 +718,7 @@ export function auditar(d: any, respostas: Record<string, string>, ctx: { negoci
         encontrei: `Analisamos ${pl(s.paginas, "página", "páginas")} de ${s.host || s.url}${s.origem && s.origem !== "informado" ? ` (link encontrado no ${s.origem})` : ""}. ` +
           (ok.length ? `Tem ${juntar(ok)}. ` : "") + (falta.length ? `Não encontramos ${juntar(falta)}. ` : "") +
           (s.sem_descricao ? `${pl(s.sem_descricao, "página está", "páginas estão")} sem descrição para o Google. ` : "Todas as páginas lidas têm descrição para o Google. ") +
-          (et ? (s.depoimentos ? (et.rigor === "estrito" ? `Há depoimentos ou avaliações no site, o que o ${et.norma} restringe. ` : `Há depoimentos ou avaliações no site; confira se há autorização, conforme o ${et.norma}. `) : "") : (s.precos ? "" : "Não aparecem preços no texto. ") + (s.depoimentos ? "Há depoimentos ou avaliações no site." : "Não há depoimentos de clientes no texto lido.")),
+          (et ? (s.depoimentos ? (et.depo === "vedado" ? `Há depoimentos ou avaliações no site, o que o ${et.norma} não permite. ` : et.depo === "condicionado" ? `Há depoimentos no site; confira a autorização exigida pelo ${et.norma}. ` : "Há depoimentos ou avaliações no site. ") : "") + (et.preco === "livre" && !s.precos ? "Não aparecem preços no texto. " : "") : (s.precos ? "" : "Não aparecem preços no texto. ") + (s.depoimentos ? "Há depoimentos ou avaliações no site." : "Não há depoimentos de clientes no texto lido.")),
         fazer: falta.length ? `Colocar ${juntar(falta.slice(0, 3))}${s.depoimentos ? "" : " e uma seção com 3 depoimentos de clientes"}.` : "Colocar depoimentos e as avaliações do Google na página inicial e testar a velocidade no PageSpeed Insights." });
       if (!s.whatsapp) acao({ titulo: "Colocar botão de WhatsApp com mensagem pronta no site", motivo: "É no WhatsApp que o cliente quer falar; sem o botão, parte dos visitantes desiste.", prioridade: "Alta", prazo: "Hoje", peso: 64, area: "site" });
       if (!s.mobile) acao({ titulo: "Adaptar o site para celular", motivo: "A maioria das buscas locais é feita no celular, e o site não tem versão adaptada.", prioridade: "Alta", prazo: "15 dias", peso: 60, area: "site" });
@@ -566,15 +780,15 @@ export function auditar(d: any, respostas: Record<string, string>, ctx: { negoci
     const passos = [
       (tr === "demora" || tr === "mesmo_dia") && "ativar saudação e respostas rápidas no WhatsApp Business para ninguém ficar sem resposta",
       !agendaOnline && "oferecer um link de agendamento online",
-      (or === "indicacao" || or === "passagem") && (et ? "manter um canal de contato que você controla, como o Google bem posicionado e conteúdo educativo" : "criar uma fonte de clientes que você controla, como Google bem posicionado ou anúncios de mensagem"),
-      (iv === "nada" || iv === "impulsiono") && (et ? `avaliar anúncios apenas informativos, dentro do ${et.norma}` : "separar uma verba pequena e fixa para anúncios de mensagem para quem está perto"),
+      (or === "indicacao" || or === "passagem") && (et && et.cta !== "livre" ? "manter um canal de contato que você controla, como o Google bem posicionado e conteúdo educativo" : "criar uma fonte de clientes que você controla, como Google bem posicionado ou anúncios de mensagem"),
+      (iv === "nada" || iv === "impulsiono") && (et && et.cta !== "livre" ? `avaliar anúncios dentro das regras do ${et.norma}` : "separar uma verba pequena e fixa para anúncios de mensagem para quem está perto"),
       "perguntar a todo cliente novo \"como você nos conheceu?\" e anotar por 30 dias",
     ].filter(Boolean) as string[];
-    area({ chave: "atendimento", grupo: "atendimento", nome: et ? "Atendimento e divulgação" : "Atendimento e captação", nota: clamp10(pts),
+    area({ chave: "atendimento", grupo: "atendimento", nome: et && et.cta !== "livre" ? "Atendimento e divulgação" : "Atendimento e captação", nota: clamp10(pts),
       encontrei: `Pelas suas respostas, a maior parte dos clientes vem de ${FRASE.origem[or] || "um canal não informado"}; mensagens novas são respondidas ${FRASE.tempo[tr] || "num tempo não informado"}; e a empresa ${FRASE.investe[iv] || "não informou quanto investe em marketing"}.${agendaOnline ? "" : " Não encontramos agendamento online no site."}`,
       fazer: passos.slice(0, 3).map((p, i) => (i === 0 ? p.charAt(0).toUpperCase() + p.slice(1) : p)).join("; ") + "." });
-    if (tr === "demora" || tr === "mesmo_dia") acao({ titulo: "Ativar resposta automática no WhatsApp Business", motivo: et ? `Você responde ${FRASE.tempo[tr]}; quem procura atendimento costuma falar com mais de um profissional, e a resposta rápida transmite cuidado.` : `Você responde ${FRASE.tempo[tr]}; quem pesquisa chama 2 ou 3 lugares e fecha com quem responde primeiro.`, prioridade: "Alta", prazo: "Esta semana", peso: tr === "demora" ? 60 : 48, area: "atendimento" });
-    if (et && (iv === "impulsiono" || (iv === "nada" && (or === "indicacao" || or === "passagem")))) acao({ titulo: "Avaliar anúncios apenas informativos, dentro do código de ética", motivo: `Anúncios só são possíveis sem preço, promoção, sorteio ou promessa de resultado; vale avaliar se fazem sentido para o ${et.norma}.`, prioridade: "Média", prazo: "15 dias", peso: 24, area: "atendimento" });
+    if (tr === "demora" || tr === "mesmo_dia") acao({ titulo: "Ativar resposta automática no WhatsApp Business", motivo: et && et.cta !== "livre" ? `Você responde ${FRASE.tempo[tr]}; quem procura atendimento costuma falar com mais de um profissional, e a resposta rápida transmite cuidado.` : `Você responde ${FRASE.tempo[tr]}; quem pesquisa chama 2 ou 3 lugares e fecha com quem responde primeiro.`, prioridade: "Alta", prazo: "Esta semana", peso: tr === "demora" ? 60 : 48, area: "atendimento" });
+    if (et && et.cta !== "livre" && (iv === "impulsiono" || (iv === "nada" && (or === "indicacao" || or === "passagem")))) acao({ titulo: "Avaliar anúncios dentro da norma do conselho", motivo: `Anúncio pago é possível, mas dentro das regras do ${et.norma}.`, prioridade: "Média", prazo: "15 dias", peso: 24, area: "atendimento" });
     else if (iv === "impulsiono") acao({ titulo: "Trocar o \"impulsionar\" por anúncios de mensagem para o WhatsApp", motivo: "Impulsionar gasta verba com curtidas; anúncios de mensagem para quem está perto trazem conversa com quem quer comprar.", prioridade: "Média", prazo: "15 dias", peso: 28, area: "atendimento" });
     else if (iv === "nada" && (or === "indicacao" || or === "passagem")) acao({ titulo: "Testar anúncios de mensagem com verba pequena", motivo: `Hoje os clientes chegam por ${FRASE.origem[or]}, um canal que você não controla. Anúncio para quem está perto traz conversa no WhatsApp no mesmo dia.`, prioridade: "Média", prazo: "15 dias", peso: 26, area: "atendimento" });
   }
@@ -585,7 +799,10 @@ export function auditar(d: any, respostas: Record<string, string>, ctx: { negoci
   const entregaAcao = et ? [...ENTREGA_ACAO_ETICA(et), ...ENTREGA_ACAO] : ENTREGA_ACAO;
   for (const ar of areas) { if (entregaArea[ar.chave]) ar.fazer = entregaArea[ar.chave]; }
   // o aviso específico da profissão (registro, sigilo, veracidade), em todas as profissões com conselho
-  if (etAll) for (const ar of areas) if ((["ig_prova", "site"]).includes(ar.chave)) ar.fazer = `${ar.fazer} ${etAll.extra}`;
+  if (et) for (const ar of areas) {
+    if (ar.chave === "ig_prova") ar.fazer = sem(`${ar.fazer} ${et.antes === "condicionado" ? `Antes e depois: ${et.antesTxt}.` : et.antes === "vedado" && et.antesTxt && !/^não se aplica/.test(et.antesTxt) ? `Antes e depois: ${et.antesTxt}.` : ""} ${et.extra}`);
+    if (ar.chave === "site" && et.precoTxt) ar.fazer = `${ar.fazer} Preço: ${et.precoTxt}.`;
+  }
   for (const ac of acoes) { ac.entrega = entregaAcao.find(([re]) => re.test(ac.titulo))?.[1] ?? entregaArea[ac.area]; }
 
   // ======================= NOTA GERAL =======================
@@ -664,7 +881,7 @@ export function auditar(d: any, respostas: Record<string, string>, ctx: { negoci
   if (g.encontrado && typeof g.nota === "number" && g.nota >= 4.6 && pos && pos > 3) rev.push({ valor: dec(g.nota), rotulo: "nota alta, mas pouco vista", peso: 70,
     texto: `${et ? `Quem já foi atendido reconhece o seu trabalho` : "Os seus clientes gostam de você"}. O problema não é a reputação, é aparecer: com nota ${dec(g.nota)} você está em ${pos}º no Maps. Isso se resolve.` });
   if (!s.tem_site && concs.length >= 2 && concComSite > 0) rev.push({ valor: `${concComSite} de ${concs.length}`, rotulo: "concorrentes já têm site", peso: 80,
-    texto: `Eles recebem quem chega do Google com ${et ? "informações sobre o atendimento" : "preços"}, fotos e botão de agendar. Você depende só do Instagram e do Maps.` });
+    texto: `Eles recebem quem chega do Google com ${et && et.preco !== "livre" ? "informações sobre o atendimento" : "preços"}, fotos e botão de agendar. Você depende só do Instagram e do Maps.` });
   if (ig.encontrado && !ig.privado && typeof ig.ultimo_post_dias === "number" && ig.ultimo_post_dias >= 14) rev.push({ valor: `${ig.ultimo_post_dias} dias`, rotulo: "sem postar no Instagram", peso: 75,
     texto: `Para quem chega agora, o perfil parece parado, e perfil parado passa a impressão de empresa parada.` });
   if (ig.encontrado && !ig.privado && typeof ig.ultimo_reels_dias === "number" && ig.ultimo_reels_dias >= 30 && (ig.reels || 0) > 0) rev.push({ valor: `${ig.ultimo_reels_dias} dias`, rotulo: "sem um Reels novo", peso: 55,
@@ -697,7 +914,7 @@ export function auditar(d: any, respostas: Record<string, string>, ctx: { negoci
     areas_google: porGrupo("google"),
     areas_site: porGrupo("site"),
     areas_outros: [...porGrupo("tiktok"), ...porGrupo("atendimento")],
-    etica: etAll ? { profissao: etAll.profissao, conselho: etAll.conselho, norma: etAll.norma, rigor: etAll.rigor } : null,
+    etica: et ? { profissao: et.profissao, conselho: et.conselho, norma: et.norma, obrigatorio: et.obrig, depoimentos: et.depo, antes_depois: et.antes, preco: et.preco, chamadas: et.cta } : null,
     // as 3 de maior impacto, mostradas do prazo mais próximo para o mais distante
     faca_agora: planoImpacto.slice(0, 3).sort((x, y) => (ORDEM_PRAZO[x.prazo] - ORDEM_PRAZO[y.prazo]) || ordenar(x, y)),
     plano,
