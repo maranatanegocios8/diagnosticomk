@@ -1635,6 +1635,49 @@ function normalizarCidade(v) {
   if (uf) { const c = t.slice(0, t.length - UFS[uf].length).replace(/[\s,\/\-–]+$/, "").trim(); return c.length >= 2 ? `${titulo(c)} - ${uf}` : null; }
   return null;
 }
+/* sugere o ramo pelo nome da empresa (ex.: "Dra. Ana Psicóloga" → Psicologia, "Auto Peças Silva" → Outro: Autopeças). A pessoa sempre pode trocar. */
+const RAMOS_NOME = [
+  ["Barbearia", "", /\b(barbearia|barbershop|barber)\b/],
+  ["Odontologia", "", /\b(odonto\w*|dentist\w*|dental|ortodont\w*|implantodont\w*)\b/],
+  ["Psicologia", "", /\b(psicolog\w*|psicanalis\w*|psicoterap\w*|terapeuta|terapia)\b/],
+  ["Veterinária", "", /\b(veterinari\w*|vet)\b/],
+  ["Restaurante", "", /\b(restaurante|pizzaria|hamburgueria|churrascaria|lanchonete|cafeteria|bistro|sushi\w*|marmitaria|pastelaria|sorveteria|doceria)\b/],
+  ["Academia", "", /\b(academia|crossfit|pilates|muscula\w*)\b/],
+  ["Estética", "", /\b(estetica|esteticista|depila\w*|sobrancelha\w*|nail\w*|manicure|spa|harmoniza\w*|micropigmenta\w*|lash\w*)\b/],
+  ["Salão de beleza", "", /\b(salao|cabeleireir\w*|hair|beleza)\b/],
+  ["Outro", "Pet shop", /\b(pet ?shop|petshop|banho e tosa)\b/],
+  ["Outro", "Autopeças", /\b(auto ?pecas?|pecas automotivas)\b/],
+  ["Outro", "Oficina mecânica", /\b(mecanica|oficina|auto ?center|funilaria|auto ?eletrica)\b/],
+  ["Outro", "Advocacia", /\b(advocacia|advogad\w*|juridic\w*)\b/],
+  ["Outro", "Contabilidade", /\b(contabil\w*|contador\w*)\b/],
+  ["Outro", "Imobiliária", /\b(imobiliaria|imoveis)\b/],
+  ["Outro", "Farmácia", /\b(farmacia|drogaria)\b/],
+  ["Outro", "Padaria", /\b(padaria|panificadora|confeitaria)\b/],
+  ["Outro", "Fisioterapia", /\b(fisioterap\w*)\b/],
+  ["Outro", "Clínica médica", /\b(medic\w*|dermatolog\w*|ortoped\w*|pediatr\w*|cardiolog\w*|ginecolog\w*)\b/],
+  ["Outro", "Escola ou curso", /\b(escola|colegio|curso|cursos|idiomas)\b/],
+  ["Outro", "Ótica", /\b(otica|oculos)\b/],
+  ["Outro", "Arquitetura e engenharia", /\b(construtora|engenharia|arquitetura)\b/],
+  ["Outro", "Loja de roupas", /\b(boutique|moda|modas|confeccao|roupas)\b/],
+  ["Outro", "Supermercado", /\b(mercado|supermercado|mercearia|hortifruti|acougue)\b/],
+  ["Outro", "Hotel ou pousada", /\b(hotel|pousada)\b/],
+  ["Outro", "Agência de marketing", /\b(marketing|agencia|publicidade|propaganda)\b/],
+];
+function ramoPeloNome(nome) {
+  const t = semAcento(String(nome || "")).replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
+  if (!t) return null;
+  const r = RAMOS_NOME.find(([, , re]) => re.test(t));
+  return r ? { ramo: r[0], texto: r[1] } : null;
+}
+/* marca a sugestão no passo do ramo, sem sobrescrever uma escolha que a própria pessoa fez */
+function aplicarSugestaoRamo() {
+  const s = ramoPeloNome(E.negocio);
+  if (!s) { if (E._sugRamo && E.segmento === E._sugRamo) E.segmento = ""; E._sugRamo = ""; return; }
+  if (!E.segmento || E.segmento === E._sugRamo) {
+    E.segmento = s.ramo; E._sugRamo = s.ramo;
+    if (s.ramo === "Outro" && (!E.segmentoOutro || E.segmentoOutro === E._sugOutro)) { E.segmentoOutro = s.texto; E._sugOutro = s.texto; }
+  }
+}
 const PASSOS = [
   { id: "negocio", g: 0, peso: 9, secao: "A sua empresa", tipo: "texto",
     titulo: () => "Qual é o nome da sua empresa?",
@@ -1643,7 +1686,10 @@ const PASSOS = [
     valida: (v) => v.length >= 2 || "Escreva o nome da sua empresa." },
   { id: "segmento", g: 0, peso: 8, secao: "A sua empresa", tipo: "escolha", duas: true,
     titulo: () => `Em qual ramo ${nomeNeg()} atua?`,
-    porque: "Assim encontramos quem disputa os mesmos clientes que você.",
+    porque: () => {
+      const s = E._sugRamo && E.segmento === E._sugRamo ? ramoPeloNome(E.negocio) : null;
+      return s ? `Pelo nome, achamos que é ${s.ramo === "Outro" ? s.texto : s.ramo}. Se não for, é só escolher outro ramo.` : "Assim encontramos quem disputa os mesmos clientes que você.";
+    },
     ops: ["Barbearia", "Salão de beleza", "Estética", "Odontologia", "Veterinária", "Psicologia", "Restaurante", "Academia", "Outro"] },
   { id: "segmentoOutro", g: 0, peso: 0, secao: "A sua empresa", tipo: "texto", cond: () => E.segmento === "Outro",
     titulo: () => "Qual é o seu segmento?",
@@ -1826,7 +1872,7 @@ function htmlPasso(p) {
   let h = "";
   if (p.tipo === "marco") return htmlMarco(p, tit);
   if (p.secao && p.secao !== GRUPOS[p.g]) h += `<div class="secao">${esc(p.secao)}</div>`;
-  h += `<h2 id="q-titulo" aria-label="${esc(tit)}">${palavras(tit)}</h2><p class="porque" style="--d:${dPorque}ms">${esc(p.porque)}</p>`;
+  h += `<h2 id="q-titulo" aria-label="${esc(tit)}">${palavras(tit)}</h2><p class="porque" style="--d:${dPorque}ms">${esc(typeof p.porque === "function" ? p.porque() : p.porque)}</p>`;
   const linha = (id, attrs, val, extra = "") => `<div class="linha-campo" id="lc">${extra}<input id="in-${id}" ${attrs} value="${esc(val || "")}"><span class="ok">${ICONE_OK}</span></div>`;
   const pular = (r) => `<button type="button" class="chip-sem" id="sem">${esc(r)}</button>`;
 
@@ -1896,13 +1942,14 @@ function renderPasso(dir = 1) {
   const el = $("#passo");
   const desenhar = () => {
     el.className = "passo" + (p.tipo === "marco" ? " marco" + (p.trava ? " trava-p" : "") : "");
+    if (p.id === "segmento") aplicarSugestaoRamo();
     el.innerHTML = htmlPasso(p);
     $("#palco").scrollTop = 0;
     if (!DEMO) salvarProgresso();
     medir(p.tipo === "marco" ? "quiz_marco" : "quiz_etapa", p.tipo === "marco" ? { marco: p.id } : { etapa: p.id, numero: atual + 1 }, true);
     ligarPasso(p);
     cabecalho();
-    $("#base-quiz").hidden = p.tipo === "escolha";
+    $("#base-quiz").hidden = p.tipo === "escolha" && !(p.id === "segmento" && E.segmento);   // com ramo já sugerido, o "Continuar" aparece
     const b = $("#avancar");
     b.disabled = false; b.classList.remove("abrindo");
     b.innerHTML = p.id === "email" ? `${ICONE_CADEADO}Desbloquear meu Diagnóstico MK` : p.trava ? `${ICONE_CADEADO}Liberar meu relatório` : p.tipo === "marco" ? "Continuar" : "Continuar";
@@ -2040,7 +2087,7 @@ function erroCampo(msg) {
 function coletar(p) {
   const v = (id) => ($("#in-" + id)?.value || "").trim();
   if (p.tipo === "marco") return true;
-  if (p.tipo === "escolha") { if (!(p.resp ? E.respostas[p.id] : E[p.id])) { $("#alerta").textContent = "Toque em uma das opções."; return false; } return true; }
+  if (p.tipo === "escolha") { if (!(p.resp ? E.respostas[p.id] : E[p.id])) { $("#alerta").textContent = "Toque em uma das opções."; return false; } respondidos.add(p.id); return true; }
   if (p.tipo === "texto") {
     const x = v(p.id);
     if (p.valida) { const ok = p.valida(x); if (ok !== true) return erroCampo(ok); }
