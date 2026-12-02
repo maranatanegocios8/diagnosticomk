@@ -5,8 +5,8 @@ const BASE = "https://api.apify.com/v2";
 
 export const ACTORS = {
   instagram: "apify/instagram-profile-scraper",
-  tiktok: "clockworks/tiktok-profile-scraper",
-  maps: "compass/crawler-google-places",
+  tiktok: "apidojo/tiktok-profile-scraper",
+  maps: "vortex_data/google-maps",
   site: "apify/cheerio-scraper",
 } as const;
 
@@ -171,11 +171,9 @@ export function inputInstagram(handle: string) {
   return { usernames: [handle], includeAboutSection: false };
 }
 
+// Entrada do apidojo/tiktok-profile-scraper: os 12 vídeos mais recentes, sem os fixados (que costumam ser antigos)
 export function inputTiktok(handle: string) {
-  return {
-    profiles: [handle], resultsPerPage: 12,
-    shouldDownloadCovers: false, shouldDownloadSlideshowImages: false, shouldDownloadSubtitles: false, shouldDownloadVideos: false,
-  };
+  return { usernames: [handle], maxPostsPerProfile: 12, maxItems: 12, profileSorting: "latest", excludePinnedPosts: true };
 }
 
 function localizacao(cidade: string, bairro?: string | null) {
@@ -194,24 +192,26 @@ export async function resolverPlaceId(url: string | null | undefined): Promise<s
   } catch { return null; }
 }
 
+// Entrada do vortex_data/google-maps (campos: languages, locationQueries, maxReviewsPerPlace, extractPlaceDetails…)
 export function inputMapsNegocio(p: { negocio: string; cidade: string; bairro?: string | null; mapsUrl?: string | null; placeId?: string | null }) {
-  const base = { language: "pt-BR", maxReviews: 20, reviewsSort: "newest", maxImages: 0, scrapePlaceDetailPage: false, skipClosedPlaces: false };
-  if (p.placeId) return { ...base, placeIds: [p.placeId], maxCrawledPlacesPerSearch: 1 };
+  // a empresa é 1 lugar só: vale abrir a página dela (horário da semana inteira e número de avaliações sempre preenchido)
+  const base = { languages: ["pt-BR"], maxReviewsPerPlace: 20, reviewsSort: "newest", maxPhotosPerPlace: 0, extractPlaceDetails: true, extractContactsFromWebsite: false, skipClosedPlaces: false, maxCrawledPlacesPerSearch: 1 };
+  if (p.placeId) return { ...base, placeIds: [p.placeId] };
   const u = p.mapsUrl || "";
-  // link do Maps (completo, curto ou g.page): lemos direto o perfil
+  // link do Maps (completo, curto ou g.page): lemos direto o perfil (os links curtos o próprio robô segue)
   if (/^https?:\/\/((www|maps)\.)?(google\.[a-z.]+\/maps|maps\.app\.goo\.gl|goo\.gl\/maps|g\.page)/i.test(u)) {
-    return { ...base, startUrls: [{ url: u }], maxCrawledPlacesPerSearch: 1 };
+    return { ...base, startUrls: [{ url: u }] };
   }
   // link de busca do Google (painel da empresa): usamos o nome exato que está no link
   const q = (() => { try { const x = new URL(u); return /google\./i.test(x.hostname) ? (x.searchParams.get("q") || "") : ""; } catch { return ""; } })().trim();
-  if (q) return { ...base, searchStringsArray: [q.slice(0, 120)], locationQuery: localizacao(p.cidade, p.bairro), maxCrawledPlacesPerSearch: 1 };
-  return { ...base, searchStringsArray: [p.negocio], locationQuery: localizacao(p.cidade, p.bairro), maxCrawledPlacesPerSearch: 1 };
+  return { ...base, searchStringsArray: [(q || p.negocio).slice(0, 120)], locationQueries: [localizacao(p.cidade, p.bairro)] };
 }
 
 export function inputMapsConcorrentes(p: { segmento: string; cidade: string; bairro?: string | null }) {
   return {
-    language: "pt-BR", searchStringsArray: [p.segmento], locationQuery: localizacao(p.cidade, p.bairro),
-    maxCrawledPlacesPerSearch: 6, maxReviews: 0, maxImages: 0, scrapePlaceDetailPage: false, skipClosedPlaces: true,
+    languages: ["pt-BR"], searchStringsArray: [p.segmento], locationQueries: [localizacao(p.cidade, p.bairro)],
+    maxCrawledPlacesPerSearch: 6, maxReviewsPerPlace: 0, maxPhotosPerPlace: 0, extractPlaceDetails: false, extractContactsFromWebsite: false,
+    skipClosedPlaces: true, skipPlacesNotMatchingSearch: true, // sem lugares de outro ramo que o Google usa para completar a lista
   };
 }
 
@@ -344,25 +344,28 @@ export function normalizarInstagram(items: any[]) {
   };
 }
 
+// Lê o formato do apidojo/tiktok-profile-scraper (channel, views, uploadedAt) e também o do robô anterior (authorMeta, playCount)
 export function normalizarTiktok(items: any[]) {
-  const videos = (items || []).filter((x) => !x.errorCode && !x.error && x.authorMeta);
+  const videos = (items || []).filter((x) => x && !x.errorCode && !x.error && !x.noResults && (x.channel || x.authorMeta));
   if (!videos.length) {
     const e = items?.[0];
     return { encontrado: false, motivo: e?.errorCode || e?.error || "perfil não encontrado" };
   }
+  const c = videos[0].channel || {};
   const a = videos[0].authorMeta || {};
   const naoFixados = videos.filter((v) => !v.isPinned);
   const amostra = naoFixados.length ? naoFixados : videos;
-  const datas = amostra.map((v) => diasDesde(v.createTimeISO || v.createTime)).filter((d): d is number => d !== null);
-  const views = amostra.map((v) => Number(v.playCount) || 0);
+  const quando = (v: any) => v.uploadedAtFormatted || (v.uploadedAt ? new Date(Number(v.uploadedAt) * 1000).toISOString() : null) || v.createTimeISO || v.createTime;
+  const datas = amostra.map((v) => diasDesde(quando(v))).filter((d): d is number => d !== null);
+  const views = amostra.map((v) => Number(v.views ?? v.playCount) || 0);
   return {
     encontrado: true,
-    username: a.name || null,
-    bio: String(a.signature || "").slice(0, 300),
-    link_bio: a.bioLink?.link || (typeof a.bioLink === "string" ? a.bioLink : null),
-    seguidores: Number(a.fans) || 0,
+    username: c.username || a.name || null,
+    bio: String(c.bio ?? a.signature ?? "").slice(0, 300),
+    link_bio: c.bioLink || a.bioLink?.link || (typeof a.bioLink === "string" ? a.bioLink : null),
+    seguidores: Number(c.followers ?? a.fans) || 0,
     curtidas_total: Number(a.heart) || 0,
-    total_videos: Number(a.video) || 0,
+    total_videos: Number(c.videos ?? a.video) || 0,
     videos_analisados: amostra.length,
     videos_30d: datas.filter((d) => d <= 30).length,
     ultimo_video_dias: datas.length ? Math.min(...datas) : null,
@@ -371,14 +374,22 @@ export function normalizarTiktok(items: any[]) {
   };
 }
 
+// linhas de lugar (o vortex_data grava uma linha de diagnóstico, sem lugar, quando a busca não acha nada)
+const ehLugar = (x: any) => x && x.title && !x.isDiagnostic && x.isPlace !== false && x.recordType !== "run-diagnostic";
+// campos de cada avaliação: aceitamos os nomes dos dois robôs (vortex_data e o anterior)
+const dataAval = (r: any) => r?.publishedAtDate || r?.publishedAt || r?.date || r?.isoDate || r?.createdAt || r?.time || null;
+const notaAval = (r: any) => Number(r?.stars ?? r?.rating ?? r?.score ?? 0);
+const respostaAval = (r: any) => String(r?.responseFromOwnerText || r?.ownerResponse?.text || (typeof r?.ownerResponse === "string" ? r.ownerResponse : "") || r?.responseFromOwner?.text || r?.response?.text || r?.reply?.text || "").trim();
+
 export function normalizarMapsNegocio(items: any[], negocioInformado: string, viaLink: boolean) {
-  const p = (items || []).find((x) => x && x.title);
+  const p = (items || []).find(ehLugar);
   if (!p) return { encontrado: false };
   const reviews: any[] = Array.isArray(p.reviews) ? p.reviews : [];
-  const dias = reviews.map((r) => diasDesde(r.publishedAtDate)).filter((d): d is number => d !== null);
-  const comResposta = reviews.filter((r) => (r.responseFromOwnerText || "").trim().length > 0).length;
-  const negSemResp = reviews.filter((r) => Number(r.stars) > 0 && Number(r.stars) <= 3 && !(r.responseFromOwnerText || "").trim()).length;
-  const ultima = [...reviews].sort((a, b) => Date.parse(b.publishedAtDate || 0) - Date.parse(a.publishedAtDate || 0))[0];
+  const dias = reviews.map((r) => diasDesde(dataAval(r))).filter((d): d is number => d !== null);
+  const comResposta = reviews.filter((r) => respostaAval(r).length > 0).length;
+  const negSemResp = reviews.filter((r) => notaAval(r) > 0 && notaAval(r) <= 3 && !respostaAval(r)).length;
+  const ultima = [...reviews].sort((a, b) => Date.parse(dataAval(b) || 0) - Date.parse(dataAval(a) || 0))[0];
+  const horario = (Array.isArray(p.openingHours) && p.openingHours.length > 0) || !!(p.openingHoursToday && p.openingHoursToday.hours);
   const sem = semelhancaNomes(negocioInformado, p.title);
   return {
     encontrado: true,
@@ -394,13 +405,14 @@ export function normalizarMapsNegocio(items: any[], negocioInformado: string, vi
     site: p.website || null,
     telefone: p.phone || null,
     fotos: p.imagesCount ?? null,
-    tem_horario: Array.isArray(p.openingHours) ? p.openingHours.length > 0 : null,
-    descricao: !!(p.description && String(p.description).trim()),
-    reivindicado: typeof p.claimThisBusiness === "boolean" ? !p.claimThisBusiness : null,
+    tem_horario: horario || (p.openingHours || p.openingHoursToday ? false : null),
+    descricao: !!((p.description && String(p.description).trim()) || (p.editorialSummary && String(p.editorialSummary).trim())),
+    // vortex_data: claimThisBusinessUrl só existe enquanto o perfil NÃO foi reivindicado; ownerName só quando foi
+    reivindicado: p.claimThisBusinessUrl ? false : p.ownerName ? true : typeof p.claimThisBusiness === "boolean" ? !p.claimThisBusiness : null,
     fechado: !!(p.permanentlyClosed || p.temporarilyClosed),
     avaliacoes_analisadas: reviews.length,
     ultima_avaliacao_dias: dias.length ? Math.min(...dias) : null,
-    ultima_avaliacao_data: dataCurta(ultima?.publishedAtDate),
+    ultima_avaliacao_data: dataCurta(dataAval(ultima)),
     avaliacoes_30d: dias.filter((d) => d <= 30).length,
     taxa_resposta_pct: reviews.length ? Math.round((comResposta / reviews.length) * 100) : null,
     negativas_sem_resposta: negSemResp,
@@ -408,11 +420,12 @@ export function normalizarMapsNegocio(items: any[], negocioInformado: string, vi
 }
 
 export function normalizarConcorrentes(items: any[], self: { place_id?: string | null; titulo?: string | null }) {
-  const lista = (items || []).filter((x) => x && x.title);
+  // sem anúncio patrocinado: a posição que importa é a orgânica
+  const lista = (items || []).filter((x) => ehLugar(x) && !x.isAdvertisement).sort((a, b) => (Number(a.rank) || 99) - (Number(b.rank) || 99));
   let posicao: number | null = null;
   const conc: any[] = [];
   lista.forEach((x, i) => {
-    const rank = Number(x.rank) || i + 1;
+    const rank = i + 1; // posição orgânica (os anúncios já foram tirados da lista)
     const ehSelf = self.place_id && x.placeId ? x.placeId === self.place_id : !!self.titulo && semelhancaNomes(self.titulo, x.title, "jaccard") >= 0.8;
     if (ehSelf) { posicao = posicao ?? rank; return; }
     conc.push({ titulo: x.title, nota: x.totalScore ?? null, avaliacoes: Number(x.reviewsCount) || 0, tem_site: !!x.website, posicao: rank });
