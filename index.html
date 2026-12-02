@@ -681,6 +681,15 @@ button{font-family:inherit}
 .desbloq li small{display:block;font-size:12.5px;color:var(--t3);font-weight:300}
 .desbloq li .tag{font-size:11.5px;font-weight:500;color:var(--mint);background:var(--mint-bg);padding:3px 8px;border-radius:var(--r-pill);white-space:nowrap}
 .desbloq li .tag.cinza{color:var(--t3);background:rgba(255,255,255,.05)}
+.carga-p{width:100%;margin:auto;padding:26px 0 8px;display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px;opacity:0;animation:surge .6s var(--ease) .9s forwards}
+.anel-c{position:relative;width:min(200px,56vw);aspect-ratio:1}
+.anel-c svg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg);overflow:visible}
+.anel-c .trilha-c{fill:none;stroke:rgba(201,184,255,.16);stroke-width:5}
+.anel-c .arco-c2{fill:none;stroke:url(#gradMint);stroke-width:5;stroke-linecap:round;filter:drop-shadow(0 0 10px rgba(61,220,151,.55))}
+.anel-c b{position:absolute;inset:0;display:grid;place-items:center;font-family:var(--display);font-weight:700;font-stretch:80%;font-size:clamp(46px,14vw,64px);letter-spacing:-.02em;color:var(--t1);transition:transform .4s var(--mola),color .4s}
+.anel-c b.fim{transform:scale(1.08);color:#C9F7E1}
+.carga-p>span{margin-top:10px;font-size:14px;color:var(--t2)}
+.carga-p>small{font-size:12.5px;color:var(--t3);font-weight:300}
 .medidor-p{width:100%;margin-top:18px;opacity:0;animation:surge .6s var(--ease) 1.1s forwards}
 .medidor-p .cab-m{display:flex;justify-content:space-between;align-items:baseline;font-size:13px;color:var(--t2)}
 .medidor-p .cab-m b{font-family:var(--mono);font-size:15px;color:var(--t1);font-weight:500}
@@ -1976,7 +1985,26 @@ function hostDe(u) { try { return new URL(/^https?:\/\//.test(u) ? u : "https://
 const visivel = (p) => !p.cond || p.cond();
 const respondidos = new Set();
 let atual = 0, precisaoMostrada = 0, marcoTimer = null;
-const MARCO_AUTO_MS = 3200;   // tempo da animação de etapa concluída antes de seguir sozinho
+const MARCO_AUTO_MS = 4300;   // selo + lista + contagem da precisão (começa em 1,1 s e dura 2,6 s) e só então a tela segue sozinha
+const ANEL_C = 326.73;        // circunferência do anel de carregamento (2·π·52)
+/* número e anel da precisão sobem juntos, no centro da tela (ignora "reduzir animações": faz parte da experiência) */
+function rodarCarga(pct) {
+  const n = $("#carga-n"), arco = $("#arco-carga");
+  if (!n || !arco) return;
+  const ATRASO = 1100, DUR = 2600;
+  arco.style.strokeDasharray = ANEL_C; arco.style.strokeDashoffset = ANEL_C;
+  setTimeout(() => {
+    arco.style.transition = `stroke-dashoffset ${DUR}ms cubic-bezier(.25,.6,.2,1)`;
+    arco.style.strokeDashoffset = ANEL_C * (1 - pct / 100);
+    const t0 = performance.now();
+    const passo = (t) => {
+      const k = Math.min(1, (t - t0) / DUR);
+      n.textContent = `${Math.round(pct * (1 - Math.pow(1 - k, 2.2)))}%`;
+      if (k < 1) requestAnimationFrame(passo); else n.classList.add("fim");
+    };
+    requestAnimationFrame(passo);
+  }, ATRASO);
+}
 const precisao = () => PASSOS.reduce((s, p) => s + (respondidos.has(p.id) && visivel(p) ? (p.peso || 0) : 0), 0);
 function proximoIndice(i, dir) { let j = i + dir; while (PASSOS[j] && !visivel(PASSOS[j])) j += dir; return j; }
 
@@ -2133,6 +2161,11 @@ function htmlMarco(p, tit) {
       <span class="tranca"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9.5" rx="2.2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Quase lá: 3 dados para liberar</span></div>
       <ul class="inclui">${["Nota de 0 a 10", "Comparativo local", "Plano com prazos", "PDF com a sua marca"].map((t, i) => `<li style="--i:${i}"><span class="ico xs mint">${ic("lista")}</span>${t}</li>`).join("")}</ul>`;
   }
+  if (!p.trava) {   // etapa concluída: o número da precisão sobe no centro, como um carregamento, e a tela segue sozinha
+    h += `<div class="carga-p" aria-live="polite"><div class="anel-c"><svg viewBox="0 0 120 120" aria-hidden="true"><circle class="trilha-c" cx="60" cy="60" r="52"/><circle class="arco-c2" id="arco-carga" cx="60" cy="60" r="52"/></svg><b id="carga-n">0%</b></div>
+      <span>Precisão do diagnóstico</span><small>${pct >= 85 ? "Precisão alta: o relatório vai sair completo." : "Quanto mais você responde, mais certeiro fica o plano."}</small></div>`;
+    return h;
+  }
   h += `<div class="medidor-p"><div class="cab-m"><span>Precisão do diagnóstico</span><b>${pct}%</b></div><div class="trilha-m"><i id="medidor-i" style="--de:${Math.max(0, pct - 18)}%"></i></div>
     <small>${pct >= 85 ? "Precisão alta: o relatório vai sair completo." : "Quanto mais você responde, mais certeiro fica o plano."}</small></div>`;
   return h;
@@ -2150,21 +2183,19 @@ function renderPasso(dir = 1) {
     medir(p.tipo === "marco" ? "quiz_marco" : "quiz_etapa", p.tipo === "marco" ? { marco: p.id } : { etapa: p.id, numero: atual + 1 }, true);
     ligarPasso(p);
     cabecalho();
-    $("#base-quiz").hidden = p.tipo === "escolha" && !(p.id === "segmento" && E.segmento);   // com ramo já sugerido, o "Continuar" aparece
+    const marcoAuto = p.tipo === "marco" && !p.trava && dir > 0;                          // etapa concluída: sem botão, segue sozinha
+    $("#base-quiz").hidden = marcoAuto || (p.tipo === "escolha" && !(p.id === "segmento" && E.segmento));   // com ramo já sugerido, o "Continuar" aparece
     const b = $("#avancar");
     b.disabled = false; b.classList.remove("abrindo");
     b.innerHTML = p.id === "email" ? `${ICONE_CADEADO}Desbloquear meu Diagnóstico MK` : p.trava ? `${ICONE_CADEADO}Liberar meu relatório` : p.tipo === "marco" ? "Continuar" : "Continuar";
     b.classList.toggle("brilho", p.tipo === "marco" || p.id === "email");
     clearTimeout(marcoTimer);
-    if (p.tipo === "marco" && !p.trava && dir > 0) {                 // etapa concluída: anima e segue sozinha (o botão continua valendo)
-      b.style.setProperty("--t", `${MARCO_AUTO_MS}ms`);
-      b.insertAdjacentHTML("beforeend", `<i class="auto-barra" aria-hidden="true"></i>`);
-      marcoTimer = setTimeout(() => { if (PASSOS[atual] === p && $("#t-quiz").classList.contains("ativa")) proximo(); }, MARCO_AUTO_MS);
-    }
+    if (marcoAuto) marcoTimer = setTimeout(() => { if (PASSOS[atual] === p && $("#t-quiz").classList.contains("ativa")) proximo(); }, MARCO_AUTO_MS);
     $("#alerta").textContent = "";
     if (p.tipo === "marco") {
       vibrar([10, 50, 18]);
       setTimeout(() => { const m = $("#medidor-i"); if (m) m.style.width = `${precisao()}%`; }, 1200);
+      if (!p.trava) rodarCarga(precisao());
     }
     checarValido();
     const foco = el.querySelector("input:not([type=checkbox]):not(.hp), textarea");
