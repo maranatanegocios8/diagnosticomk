@@ -1572,7 +1572,7 @@ $("#erro-zap").href = `https://wa.me/${CONFIG.WHATSAPP}?text=${encodeURIComponen
 const GRUPOS = ["A sua empresa", "Presença online", "Clientes e momento", "Desbloqueio"];
 const ICONE_SEG = { Barbearia: "tesoura", "Salão de beleza": "brilho", "Estética": "gota", Odontologia: "dente", "Veterinária": "pata", Psicologia: "conversa", Restaurante: "talheres", Academia: "halter" };
 
-// peso = quanto cada resposta aumenta a "precisão do diagnóstico" (soma 100)
+// peso = quanto cada resposta aumenta a "precisão do diagnóstico" (a porcentagem é calculada sobre a soma de todos os pesos)
 /* cidade + UF num formato só ("Jundiaí - SP"): a busca no Google acha a empresa certa com mais facilidade */
 const UFS = { AC: "acre", AL: "alagoas", AP: "amapa", AM: "amazonas", BA: "bahia", CE: "ceara", DF: "distrito federal", ES: "espirito santo", GO: "goias", MA: "maranhao", MT: "mato grosso", MS: "mato grosso do sul", MG: "minas gerais", PA: "para", PB: "paraiba", PR: "parana", PE: "pernambuco", PI: "piaui", RJ: "rio de janeiro", RN: "rio grande do norte", RS: "rio grande do sul", RO: "rondonia", RR: "roraima", SC: "santa catarina", SP: "sao paulo", SE: "sergipe", TO: "tocantins" };
 const semAcento = (t) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
@@ -2197,7 +2197,9 @@ function rodarCarga(pct) {
     requestAnimationFrame(passo);
   }, ATRASO);
 }
-const precisao = () => PASSOS.reduce((s, p) => s + (respondidos.has(p.id) && visivel(p) ? (p.peso || 0) : 0), 0);
+// precisão em % do total de pesos: nunca passa de 100, mesmo que perguntas sejam incluídas ou retiradas
+const PESO_TOTAL = () => PASSOS.reduce((s, p) => s + (p.peso || 0), 0) || 1;
+const precisao = () => Math.min(100, Math.round(100 * PASSOS.reduce((s, p) => s + (respondidos.has(p.id) && visivel(p) ? (p.peso || 0) : 0), 0) / PESO_TOTAL()));
 function proximoIndice(i, dir) { let j = i + dir; while (PASSOS[j] && !visivel(PASSOS[j])) j += dir; return j; }
 
 /* ---------- precisão do diagnóstico (anel) ---------- */
