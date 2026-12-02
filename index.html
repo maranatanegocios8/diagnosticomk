@@ -2079,12 +2079,12 @@ const PASSOS = [
     valida: (v) => v.trim().length < 2 ? "Escreva a cidade e o estado." : normalizarCidade(v) ? true : "Inclua o estado (UF), por exemplo: Jundiaí - SP." },
   { id: "marco1", g: 0, tipo: "marco", icone: "pin",
     etq: "Etapa 1 de 4 concluída",
-    titulo: () => `${nomeNeg()} está no mapa.`,
-    porque: "Com isso já liberamos a comparação com os concorrentes. Agora, a vitrine digital: 3 perguntas.",
+    titulo: () => `Já sabemos com quem ${nomeNeg()} disputa clientes.`,
+    porque: "Com o ramo e a cidade, já dá para buscar os concorrentes. Agora, a vitrine digital: 3 perguntas, começando pelo seu perfil no Google.",
     itens: () => [
-      ["pin", `Concorrentes em ${E.cidade || "sua cidade"}`, "quem aparece antes de você no Maps"],
-      ["estrela", "Reputação no Google", "nota, avaliações e respostas"],
-      ["alvo", `Ranking para "${(segAtual() || "seu ramo").toLowerCase()}"`, "a sua posição na busca"],
+      ["pin", `Concorrentes em ${E.cidade || "sua cidade"}`, `quem aparece na busca por "${(segAtual() || "seu ramo").toLowerCase()}"`],
+      ["estrela", "Reputação no Google", "nota e avaliações, pelo link do próximo passo", true, "", "a seguir"],
+      ["alvo", `Sua posição para "${(segAtual() || "seu ramo").toLowerCase()}"`, "confirmada com o seu perfil no Google", true, "", "a seguir"],
     ] },
   { id: "google", g: 1, peso: 6, secao: "Presença online", tipo: "gmaps",
     titulo: () => `Qual é o link do Google de ${nomeNeg()}?`,
@@ -2322,7 +2322,7 @@ function htmlMarco(p, tit) {
     <span class="nucleo">${p.trava ? `<svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9.5" rx="2.2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>` : `<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>`}</span>${p.trava ? "" : faiscas()}</div>`;
   let h = `${selo}<div class="etq-etapa">${esc(p.etq)}</div><h2 aria-label="${esc(tit)}">${palavras(tit)}</h2><p class="porque" style="--d:${250 + tit.split(" ").length * 36}ms">${esc(p.porque)}</p>`;
   if (p.itens) {
-    h += `<ul class="desbloq vidro">${p.itens().map(([icn, t, sub, cinza, cls], i) => `<li style="--i:${i}"><span class="ico sm ${cls || ""}">${ic(icn)}</span><span class="tx">${esc(t)}<small>${esc(sub)}</small></span><span class="tag${cinza ? " cinza" : ""}">${cinza ? "anotado" : "liberado"}</span></li>`).join("")}</ul>`;
+    h += `<ul class="desbloq vidro">${p.itens().map(([icn, t, sub, cinza, cls, tag], i) => `<li style="--i:${i}"><span class="ico sm ${cls || ""}">${ic(icn)}</span><span class="tx">${esc(t)}<small>${esc(sub)}</small></span><span class="tag${cinza ? " cinza" : ""}">${esc(tag || (cinza ? "anotado" : "liberado"))}</span></li>`).join("")}</ul>`;
   }
   if (p.trava) {
     const linhas = [["#16A34A", 80, "8"], ["#CA8A04", 60, "6"], ["#EA580C", 45, "5"], ["#DC2626", 20, "2"]];
