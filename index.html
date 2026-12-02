@@ -593,6 +593,7 @@ button{font-family:inherit}
 .uf-lista[hidden]{display:none}
 .uf-lista li{display:flex;align-items:center;gap:12px;padding:11px 12px;border-radius:10px;cursor:pointer;color:var(--t2);font-size:16px}
 .uf-lista li b{flex:none;min-width:34px;font-family:var(--mono);font-size:13px;color:var(--t1);background:rgba(255,255,255,.07);border-radius:7px;padding:3px 7px;text-align:center}
+.uf-lista li small{color:var(--t3);font-size:13px;margin-left:4px}
 .uf-lista li.sel,.uf-lista li:hover{background:rgba(139,92,246,.22);color:var(--t1)}
 .dica{margin-top:4px;font-size:13px;color:var(--t3);display:flex;gap:6px;align-items:center}
 .dica-n{margin-top:10px;font-size:13.5px;transition:color .25s}.dica-n b{font-weight:600;color:var(--t1)}.dica-n.ok{color:#7FE3B4}.dica-n.ok b{color:#C9F7E1}
@@ -1559,37 +1560,67 @@ function sugestoesUF(valor) {
   }
   return null;
 }
+/* lista de municípios (IBGE) carregada só quando a pergunta da cidade aparece; se falhar, o autocomplete de estado continua funcionando */
+let CIDADES = null, cidadesCarregando = false;
+function carregarCidades(depois) {
+  if (CIDADES) return depois && depois();
+  const montar = () => {
+    if (!window.CIDADES_BR) return;
+    CIDADES = [];
+    window.CIDADES_BR.split(";").forEach((g) => { const i = g.indexOf(":"), u = g.slice(0, i); g.slice(i + 1).split("|").forEach((n) => CIDADES.push({ n, s: semAcento(n), u })); });
+    depois && depois();
+  };
+  if (window.CIDADES_BR) return montar();
+  if (cidadesCarregando) return;
+  cidadesCarregando = true;
+  const s = document.createElement("script");
+  s.src = "cidades.js"; s.charset = "utf-8"; s.onload = montar; s.onerror = () => { cidadesCarregando = false; };
+  document.head.appendChild(s);
+}
+function sugestoesCidade(valor) {
+  const bruto = semAcento(String(valor || "").replace(/\s+/g, " ").trimStart()), q = bruto.trimEnd(), palavraInteira = bruto !== q;
+  if (!CIDADES || q.length < 2 || /[,\/\-–]/.test(q)) return null;      // com separador, a pessoa já está no estado
+  const achou = CIDADES.filter((c) => (palavraInteira ? c.s === q || c.s.startsWith(q + " ") : c.s.startsWith(q)));
+  if (!achou.length) return null;
+  achou.sort((a, b) => a.n.length - b.n.length || a.n.localeCompare(b.n, "pt"));
+  return achou.slice(0, 8).map((c) => ({ valor: `${c.n} - ${c.u}`, rotulo: c.n, badge: c.u, extra: NOMES_UF[c.u] }));
+}
 function ligarAutoUF(inp) {
   const caixa = inp.closest(".linha-campo");
   if (!caixa) return;
   const ul = document.createElement("ul");
-  ul.className = "uf-lista"; ul.hidden = true; ul.setAttribute("role", "listbox"); ul.setAttribute("aria-label", "Estados");
+  ul.className = "uf-lista"; ul.hidden = true; ul.setAttribute("role", "listbox"); ul.setAttribute("aria-label", "Sugestões de cidade e estado");
   caixa.appendChild(ul);
-  let itens = [], ativo = 0, ctx = null;
-  const fechar = () => { ul.hidden = true; ctx = null; };
+  let itens = [], ativo = 0;
+  carregarCidades(() => { if (document.activeElement === inp) atualizar(); });
+  const fechar = () => { ul.hidden = true; itens = []; };
   const pintar = () => { [...ul.children].forEach((li, i) => li.classList.toggle("sel", i === ativo)); ul.children[ativo]?.scrollIntoView({ block: "nearest" }); };
-  const escolher = (uf) => {
-    if (!ctx) return;
-    inp.value = `${titulo(ctx.cidade)} - ${uf}`; fechar();
+  const escolher = (it) => {
+    if (!it) return;
+    inp.value = it.valor; fechar();
     inp.dispatchEvent(new Event("input", { bubbles: true })); inp.focus();
   };
-  const atualizar = () => {
-    const s = sugestoesUF(inp.value);
-    if (!s || (s.lista.length === 1 && s.lista[0].toLowerCase() === s.q && /[\s,\/\-–]\S+$/.test(inp.value) && normalizarCidade(inp.value))) return fechar();
-    ctx = s; itens = s.lista; ativo = 0;
-    ul.innerHTML = itens.map((u, i) => `<li role="option" data-uf="${u}"><b>${u}</b><span>${NOMES_UF[u]}</span></li>`).join("");
+  function atualizar() {
+    let lista = sugestoesCidade(inp.value);
+    if (!lista) {                                                          // não é início de cidade: sugere o estado
+      const s = sugestoesUF(inp.value);
+      if (!s || (s.lista.length === 1 && s.lista[0].toLowerCase() === s.q && /[\s,\/\-–]\S+$/.test(inp.value) && normalizarCidade(inp.value))) return fechar();
+      lista = s.lista.map((u) => ({ valor: `${titulo(s.cidade)} - ${u}`, rotulo: NOMES_UF[u], badge: u }));
+    }
+    itens = lista; ativo = 0;
+    ul.innerHTML = itens.map((it) => `<li role="option"><b>${esc(it.badge)}</b><span>${esc(it.rotulo)}${it.extra ? ` <small>${esc(it.extra)}</small>` : ""}</span></li>`).join("");
     ul.hidden = false; pintar();
-  };
+  }
   inp.addEventListener("input", atualizar);
   inp.addEventListener("keydown", (e) => {
-    if (ul.hidden) return;
+    if (ul.hidden || !itens.length) return;
     if (e.key === "ArrowDown") { e.preventDefault(); ativo = (ativo + 1) % itens.length; pintar(); }
     else if (e.key === "ArrowUp") { e.preventDefault(); ativo = (ativo - 1 + itens.length) % itens.length; pintar(); }
     else if (e.key === "Enter" || e.key === "Tab") { e.preventDefault(); e.stopPropagation(); escolher(itens[ativo]); }
     else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); fechar(); }
   });
   ul.addEventListener("mousedown", (e) => { e.preventDefault(); });          // não deixa o campo perder o foco
-  ul.addEventListener("click", (e) => { const li = e.target.closest("li[data-uf]"); if (li) escolher(li.dataset.uf); });
+  ul.addEventListener("click", (e) => { const li = e.target.closest("li"); if (li) escolher(itens[[...ul.children].indexOf(li)]); });
   inp.addEventListener("blur", () => setTimeout(fechar, 120));
 }
 function normalizarCidade(v) {
