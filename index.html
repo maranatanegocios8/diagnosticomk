@@ -2083,8 +2083,8 @@ const PASSOS = [
     porque: "Com o ramo e a cidade, já dá para buscar os concorrentes. Agora, a vitrine digital: 3 perguntas, começando pelo seu perfil no Google.",
     itens: () => [
       ["pin", `Concorrentes em ${E.cidade || "sua cidade"}`, `quem aparece na busca por "${(segAtual() || "seu ramo").toLowerCase()}"`],
-      ["estrela", "Reputação no Google", "nota e avaliações, pelo link do próximo passo", true, "", "a seguir"],
-      ["alvo", `Sua posição para "${(segAtual() || "seu ramo").toLowerCase()}"`, "confirmada com o seu perfil no Google", true, "", "a seguir"],
+      ["estrela", "Reputação dos concorrentes", "nota e número de avaliações de cada um no Google"],
+      ["alvo", `Quem lidera em "${(segAtual() || "seu ramo").toLowerCase()}"`, "os 3 primeiros do Maps na sua cidade"],
     ] },
   { id: "google", g: 1, peso: 6, secao: "Presença online", tipo: "gmaps",
     titulo: () => `Qual é o link do Google de ${nomeNeg()}?`,
