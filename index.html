@@ -500,7 +500,7 @@ button{font-family:inherit}
 
 /* ================= QUIZ ================= */
 #t-quiz.ativa{position:relative;min-height:var(--vh)}
-.qcab{flex:none;position:sticky;top:0;z-index:5;background:rgba(15,11,42,.35);-webkit-backdrop-filter:blur(18px) saturate(140%);backdrop-filter:blur(18px) saturate(140%);padding:6px calc(var(--lado) - 10px) 8px}
+.qcab{flex:none;position:sticky;top:0;z-index:5;background:linear-gradient(180deg,#0B0A14 82%,rgba(11,10,20,0));padding:6px calc(var(--lado) - 10px) 0}
 .qcab .linha1{display:flex;align-items:center;gap:6px;height:52px}
 .qcab .etapa{flex:1;min-width:0;line-height:1.2}
 .qcab .etapa small{display:block;font-family:var(--mono);font-size:11px;color:var(--t3);letter-spacing:.02em}
@@ -1010,7 +1010,6 @@ body.relatorio .barra-acao .icone{color:#17132B;background:#fff;border:1px solid
   .acoes-c{gap:16px;margin-top:14px}.acoes-c .mini{width:32px;height:32px}.bt-c{width:46px;height:46px}
   #t-capa .lead{font-size:18px}
   .qcab,.palco,#t-quiz .base{width:100%;max-width:700px;margin:0 auto}
-  .qcab{box-shadow:0 0 0 100vmax rgba(15,11,42,.35);clip-path:inset(0 -100vmax)} /* o vidro do cabeçalho ocupa a largura toda, sem caixa flutuando no meio */
   .qcab{padding-top:14px}
   .palco{padding-top:46px;justify-content:center}
   .passo{flex:none}
