@@ -375,7 +375,9 @@ async function processar(id: string): Promise<Record<string, unknown> | null> {
       runs.site = await descobrirSite(runs, await ganchoDe(id));
       progresso.site = estado(runs.site);
       await db.from(TABELA).update({ apify_runs: runs }).eq("id", id).eq("status", "scraping");
-      return { id, status: "processando", etapa: "coletando", progresso };
+      // só espera se um robô do site começou (ele avisa quando terminar). Sem site encontrado, segue para montar agora:
+      // se este era o último aviso da Apify, ninguém mais chamaria a função e o relatório ficaria parado.
+      if (progresso.site === "rodando") return { id, status: "processando", etapa: "coletando", progresso };
     }
 
     const todos = Object.values(progresso).every((p) => p !== "rodando" && p !== "aguardando");
