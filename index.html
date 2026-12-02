@@ -943,18 +943,11 @@ body.relatorio .barra-acao .icone{color:#17132B;background:#fff;border:1px solid
 @media (max-height:620px){ .dossie{display:none} .palco{padding-top:14px} }
 
 @media (prefers-reduced-motion:reduce){
-  *,*::before,*::after{animation:none!important;transition:none!important}
+  /* os cards de demonstração (.cena: rotas, ligar, site, salvar) são o produto da página e precisam animar; o resto respeita a preferência */
+  *:not(.cena):not(.cena *),*:not(.cena):not(.cena *)::before,*:not(.cena):not(.cena *)::after{animation:none!important;transition:none!important}
   .passo h2 .w,.passo .porque,.passo .secao,.opcao,.passo .tarde,.desbloq li,.medidor-p,.previa,.inclui li,.ganhos li,.marco .etq-etapa{opacity:1!important;transform:none!important;filter:none!important}
   .selo .nucleo{transform:none}.selo .r2,.selo .nucleo svg{stroke-dashoffset:0}
   .varredura,.faiscas,.ganho,.feixe{display:none}
-  .cena *{animation-duration:1ms!important;animation-delay:0s!important;animation-iteration-count:1!important}
-  /* sem animação, o que só aparecia por animação precisa já nascer visível (senão o card do site fica vazio) */
-  .cena[data-cena="site"] .pag-s{opacity:1!important}
-  .cena[data-cena="site"] .marca-s{opacity:1!important;transform:none!important}
-  .cena[data-cena="site"] .prog-s{opacity:0}
-  .cena[data-cena="ligar"] .acoes-c .mini{opacity:1!important;transform:none!important}
-  .cena[data-cena="ligar"] .st-c .s1{opacity:0!important}
-  .cena[data-cena="ligar"] .st-c .s2{opacity:1!important}
 }
 
 /* ================= computador ================= */
@@ -1485,11 +1478,11 @@ document.addEventListener("pointermove", (e) => {
   const leg = $("#cena-leg"), pts = $$("#cena-pts i"), bts = $$("#cena .bts [data-b]"), feixe = $("#cena .feixe");
   let i = 0, t = null, visivelHero = true;
   const carro = $("#carro"), mov = $("#carro-mov");
-  function andar() { if (reduzido || !mov || !mov.beginElement) return; carro.classList.add("anda"); try { mov.beginElement(); } catch {} }
+  function andar() { if (!mov || !mov.beginElement) return; carro.classList.add("anda"); try { mov.beginElement(); } catch {} }
   const alvoD = $("#digita-t"), FRASE_D = "não é sobre fazer mais."; let tD = null;
   function digitar() {
     clearTimeout(tD); if (!alvoD) return; alvoD.textContent = "";
-    if (reduzido) { alvoD.textContent = FRASE_D; return; }
+    // os cards de demonstração animam mesmo com "reduzir animações"
     let n = 0; const passo = () => { alvoD.textContent = FRASE_D.slice(0, ++n); if (n < FRASE_D.length) tD = setTimeout(passo, 55); };
     tD = setTimeout(passo, 1500);
   }
@@ -1497,7 +1490,7 @@ document.addEventListener("pointermove", (e) => {
     i = n % C.length; const k = C[i].k;
     if (k === "site") digitar(); else clearTimeout(tD);
     if (k === "rotas") requestAnimationFrame(andar); else carro && carro.classList.remove("anda");
-    if (!reduzido && feixe.animate) feixe.animate(
+    if (feixe.animate) feixe.animate(
       [{ transform: "translateY(0)", opacity: 0 }, { opacity: 1, offset: .12 }, { opacity: 1, offset: .88 }, { transform: `translateY(${cena.offsetHeight}px)`, opacity: 0 }],
       { duration: 750, easing: "cubic-bezier(.65,0,.35,1)" });
     cena.dataset.cena = k;
