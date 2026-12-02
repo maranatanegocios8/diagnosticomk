@@ -688,6 +688,13 @@ button{font-family:inherit}
 .anel-c .arco-c2{fill:none;stroke:url(#gradMint);stroke-width:5;stroke-linecap:round;filter:drop-shadow(0 0 10px rgba(61,220,151,.55))}
 .anel-c b{position:absolute;inset:0;display:grid;place-items:center;font-family:var(--display);font-weight:700;font-stretch:80%;font-size:clamp(46px,14vw,64px);letter-spacing:-.02em;color:var(--t1);transition:transform .4s var(--mola),color .4s}
 .anel-c b.fim{transform:scale(1.08);color:#C9F7E1}
+.anel-c b{transition:transform .4s var(--mola),color .4s,opacity .3s}
+.anel-c .seta-c{position:absolute;inset:0;display:grid;place-items:center;opacity:0;transform:scale(.5);color:#C9F7E1;transition:opacity .35s,transform .5s var(--mola)}
+.anel-c .seta-c svg{width:46%;height:46%;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:40;stroke-dashoffset:40;filter:drop-shadow(0 0 10px rgba(61,220,151,.5))}
+.anel-c.seta b{opacity:0;transform:scale(.6)}
+.anel-c.seta .seta-c{opacity:1;transform:none}
+.anel-c.seta .seta-c svg{animation:desenha .5s var(--ease) .1s forwards,empurra .7s var(--ease) .45s}
+@keyframes empurra{0%,100%{transform:translateX(0)}50%{transform:translateX(9%)}}
 .carga-p>span{margin-top:10px;font-size:14px;color:var(--t2)}
 .carga-p>small{font-size:12.5px;color:var(--t3);font-weight:300}
 .medidor-p{width:100%;margin-top:18px;opacity:0;animation:surge .6s var(--ease) 1.1s forwards}
@@ -1985,7 +1992,7 @@ function hostDe(u) { try { return new URL(/^https?:\/\//.test(u) ? u : "https://
 const visivel = (p) => !p.cond || p.cond();
 const respondidos = new Set();
 let atual = 0, precisaoMostrada = 0, marcoTimer = null;
-const MARCO_AUTO_MS = 4300;   // selo + lista + contagem da precisão (começa em 1,1 s e dura 2,6 s) e só então a tela segue sozinha
+const MARCO_AUTO_MS = 5000;   // contagem (1,1 s → 3,7 s) + 0,6 s com o número + troca pela seta (4,3 s) + 0,7 s da seta; aí a tela segue sozinha
 const ANEL_C = 326.73;        // circunferência do anel de carregamento (2·π·52)
 /* número e anel da precisão sobem juntos, no centro da tela (ignora "reduzir animações": faz parte da experiência) */
 function rodarCarga(pct) {
@@ -2000,7 +2007,8 @@ function rodarCarga(pct) {
     const passo = (t) => {
       const k = Math.min(1, (t - t0) / DUR);
       n.textContent = `${Math.round(pct * (1 - Math.pow(1 - k, 2.2)))}%`;
-      if (k < 1) requestAnimationFrame(passo); else n.classList.add("fim");
+      if (k < 1) requestAnimationFrame(passo);
+      else { n.classList.add("fim"); setTimeout(() => n.parentElement.classList.add("seta"), 600); }   // número chega, segura um instante e vira a seta
     };
     requestAnimationFrame(passo);
   }, ATRASO);
@@ -2162,7 +2170,7 @@ function htmlMarco(p, tit) {
       <ul class="inclui">${["Nota de 0 a 10", "Comparativo local", "Plano com prazos", "PDF com a sua marca"].map((t, i) => `<li style="--i:${i}"><span class="ico xs mint">${ic("lista")}</span>${t}</li>`).join("")}</ul>`;
   }
   if (!p.trava) {   // etapa concluída: o número da precisão sobe no centro, como um carregamento, e a tela segue sozinha
-    h += `<div class="carga-p" aria-live="polite"><div class="anel-c"><svg viewBox="0 0 120 120" aria-hidden="true"><circle class="trilha-c" cx="60" cy="60" r="52"/><circle class="arco-c2" id="arco-carga" cx="60" cy="60" r="52"/></svg><b id="carga-n">0%</b></div>
+    h += `<div class="carga-p" aria-live="polite"><div class="anel-c"><svg viewBox="0 0 120 120" aria-hidden="true"><circle class="trilha-c" cx="60" cy="60" r="52"/><circle class="arco-c2" id="arco-carga" cx="60" cy="60" r="52"/></svg><b id="carga-n">0%</b><span class="seta-c" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 12h15M13 5.5 19.5 12 13 18.5"/></svg></span></div>
       <span>Precisão do diagnóstico</span><small>${pct >= 85 ? "Precisão alta: o relatório vai sair completo." : "Quanto mais você responde, mais certeiro fica o plano."}</small></div>`;
     return h;
   }
