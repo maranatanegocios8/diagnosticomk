@@ -1660,6 +1660,22 @@ function normalizarCidade(v) {
 }
 /* sugere o ramo pelo nome da empresa (ex.: "Dra. Ana Psicóloga" → Psicologia, "Auto Peças Silva" → Outro: Autopeças). A pessoa sempre pode trocar. */
 const RAMOS_NOME_TXT = `
+Outro|Auto center|auto center|autocenter|centro automotivo|auto centro|auto service|car service
+Outro|Concessionária e revenda de veículos|concessionaria|revenda de veiculos|multimarcas|seminovos|veiculos usados|automoveis|loja de carros|garagem de carros|motors|automotores
+Outro|Loja de motos|loja de motos|motos e pecas|motocicletas|concessionaria de motos|moto center|motopecas
+Outro|Pneus e rodas|pneus|pneumaticos|rodas e pneus|borracharia e pneus|recapagem
+Outro|Som e acessórios automotivos|som automotivo|insulfilm|acessorios automotivos|multimidia automotiva|alarme automotivo|rastreador veicular|rastreamento veicular
+Outro|Troca de óleo e lubrificação|troca de oleo|lubrificantes|lubrificacao|lubrificentro|oleo e filtros
+Outro|Ar-condicionado automotivo|ar condicionado automotivo|ar condicionado veicular|climatizacao automotiva
+Outro|Vidros automotivos|vidracaria automotiva|vidros automotivos|parabrisa*|para-brisa*|reparo de vidros
+Outro|Guincho e socorro|guincho|socorro mecanico|reboque|assistencia 24 horas
+Outro|Mecânica de motos|mecanica de motos|oficina de motos|moto oficina|moto mecanica
+Outro|Mecânica diesel e caminhões|mecanica diesel|caminhoes|oficina diesel|pecas para caminhao|truck center|retifica de motores diesel
+Outro|Funilaria e martelinho|martelinho|funilaria rapida|lanternagem e pintura
+Outro|Centro de formação de condutores|centro de formacao de condutores|simulador de direcao|aulas de direcao|instrutor de direcao
+Outro|Vistoria e inspeção veicular|vistoria veicular|inspecao veicular|laudo cautelar|cautelar
+Outro|Blindagem automotiva|blindagem|blindados
+Outro|Carros elétricos|carros eletricos|veiculos eletricos|eletroposto|carregador veicular|ev charging
 Outro|Estética automotiva|estetica automotiva|detailing|polimento automotivo|martelinho de ouro|lava jato|lavajato|lava rapido|cristalizacao
 Outro|Pet shop|pet shop|petshop|banho e tosa|pet|racoes
 Barbearia||barbearia*|barbershop|barber|barbeiro*
@@ -1701,7 +1717,7 @@ Outro|Nutrição|nutricao|nutricionista*|nutri
 Outro|Clínica de emagrecimento|emagrecimento|obesidade|bariatrica
 Outro|Fonoaudiologia|fono|fonoaudiolog*
 Outro|Psiquiatria|psiquiatr*
-Outro|Cirurgia plástica|cirurgia plastica|cirurgiao plastico|plastica
+Outro|Cirurgia plástica|cirurgia plastica|cirurgiao plastico|cirurgia plastica*
 Outro|Clínica de imagem e laboratório|radiologia|ultrassom|tomografia|ressonancia|laboratorio*|exames|analises clinicas
 Outro|Clínica de olhos|oftalmologia|clinica de olhos|catarata|retina
 Outro|Clínica de fertilidade|fertilidade|reproducao humana|fertilizacao
@@ -1954,6 +1970,33 @@ Outro|Loja de utensílios de cozinha|utensilios de cozinha|cozinha profissional|
 Outro|Loja de eletrodomésticos|loja de eletrodomesticos|magazine|eletro e moveis
 Outro|Loja de colchões|colchoes|loja de colchoes|colchoes e box
 Outro|Loja de iluminação|loja de iluminacao|lustres e pendentes|luminarias
+Outro|Clínica de estética|clinica de estetica|estetica facial|estetica corporal|esteticista|harmonizacao facial|harmonizacao|limpeza de pele|peeling|drenagem linfatica|criolipolise
+Outro|Estúdio de sobrancelhas e cílios|sobrancelhas|design de sobrancelhas|micropigmentacao|extensao de cilios|cilios|lash|brow
+Outro|Estúdio de unhas|nail designer|manicure|pedicure|unhas|esmalteria|alongamento de unhas|nail
+Outro|Bronzeamento e estética corporal|bronzeamento|bronze artificial|spray tan|bronzeamento natural
+Outro|Spa e massagem|spa|massagem|massoterapia|massoterapeuta|day spa|relaxamento|quiropraxia|shiatsu
+Outro|Clínica capilar|clinica capilar|tricologia|transplante capilar|calvicie|queda de cabelo|micropigmentacao capilar
+Outro|Nutrição e nutricionista|nutricionista*|nutricao|nutri|reeducacao alimentar|dieta|nutrologia|nutrologo*
+Outro|Laboratório de análises|laboratorio|analises clinicas|exames laboratoriais|coleta domiciliar
+Outro|Clínica de imagem e diagnóstico|ressonancia|tomografia|ultrassonografia|raio x|diagnostico por imagem|radiologia
+Outro|Clínica odontológica|dentista|dentistas|clinica odontologica|ortodontia|ortodontista*|implante dentario|implantodontia|odonto*
+Outro|Home care e cuidados domiciliares|home care|homecare|atendimento domiciliar|cuidador de idosos|cuidadora de idosos
+Outro|Clínica geriátrica e casa de repouso|geriatria|geriatrico|casa de repouso|lar de idosos|asilo|residencial senior|residencial para idosos
+Outro|Clínica de dependência química|dependencia quimica|comunidade terapeutica|clinica de recuperacao
+Outro|Clínica de acupuntura e terapias integrativas|acupuntura|terapias integrativas|medicina chinesa|ventosaterapia|reiki|naturopatia|terapia holistica|holistica|ayurveda
+Outro|Fisioterapia e reabilitação|fisioterapia|fisioterapeuta*|reabilitacao fisica|rpg|fisio
+Outro|Óptica|otica|oculos|lentes de contato|optica
+Outro|Farmácia de manipulação|farmacia de manipulacao|manipulacao|manipulados|farmacia magistral
+Outro|Suplementos e loja natural|suplementos|suplementacao|loja natural|produtos naturais|emporio natural|whey|nutri store
+Outro|Banco de sangue e doação|hemocentro|banco de sangue|banco de leite
+Outro|Ambulância e remoção|ambulancia|remocao de pacientes|uti movel|transporte sanitario
+Outro|Saúde ocupacional|saude ocupacional|medicina do trabalho|seguranca do trabalho|exame admissional|pcmso
+Outro|Pronto atendimento e urgência|pronto atendimento|pronto socorro|urgencia|upa|plantao medico
+Outro|Estúdio de tatuagem e piercing|tatuagem|tatuador*|tattoo|piercing|body piercing|estudio de tattoo|tattoo studio
+Outro|Perfumaria e cosméticos|perfumaria|perfumes|cosmeticos|cosmetica|maquiagem|make up|makeup|loja de maquiagem|beleza e perfumaria
+Outro|Salão de cabelos afro|cabelos afro|afro|tranças|trancista|box braids|salao afro
+Outro|Cabeleireiro e hair studio|hair studio|hair|cabeleireiro*|cabeleireira*|hairstylist|studio de cabelo|mega hair|coloracao|escova progressiva
+Outro|Day use e relaxamento|day use|bem estar|wellness|bem-estar|retiro|flutuacao
 Outro|Agência de marketing|marketing|agencia*|publicidade|propaganda|midia|social media|trafego|branding|comunicacao|assessoria de imprensa|design|designer|criacao|studio criativo|digital
 `;
 /* cada linha: ramo fixo (ou Outro) | texto do segmento | palavras do nome (sem acento; * = qualquer final). A ordem é a prioridade. */
