@@ -40,6 +40,7 @@ index.html ──POST──► Edge Function "raio-x" ──► Apify: Instagram
 |---|---|
 | `index.html` | Tudo o que o lead vê: capa, quiz, tela de análise, relatório e PDF, além do aviso de cookies e da medição (Google Analytics e Pixel da Meta). A logo já vai embutida. |
 | `privacidade.html` | A política de privacidade do Diagnóstico MK (LGPD), no mesmo visual do quiz. O quiz já aponta para ela. |
+| `robots.txt`, `sitemap.xml`, `llms.txt` | Descoberta por buscadores e agentes de IA (ChatGPT, Claude, Perplexity, Gemini): libera os robôs na página, bloqueia os relatórios individuais (`?r=`) e resume o Diagnóstico MK para IAs com os termos de busca ("diagnóstico de marketing digital grátis" e semelhantes). Ficam na raiz do domínio. |
 | `fontes/` e `bandeiras/` | Fontes e bandeiras usadas pelas páginas. Ficam no seu servidor para nenhum dado do visitante ir para terceiros sem o aceite dos cookies. |
 | `logo.png`, `logo-branco.png`, `logo-menu.png` | As logos da Maranata, caso prefira apontar para os arquivos em vez das versões embutidas. |
 | `supabase/migrations/20261102000000_raio_x.sql` | Cria a tabela de leads e auditorias e a visão `raio_x_leads`. |
