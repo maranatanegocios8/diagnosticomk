@@ -586,6 +586,9 @@ button{font-family:inherit}
   font-family:var(--display);font-weight:600;font-stretch:80%;font-size:32px;line-height:1.25;padding:8px 0 12px;letter-spacing:-.012em;caret-color:var(--iris-300)}
 .linha-campo textarea{font-family:var(--sans);font-weight:300;font-size:19px;line-height:1.5;resize:none;min-height:110px}
 .linha-campo input::placeholder,.linha-campo textarea::placeholder{color:rgba(183,175,221,.28)}
+/* preenchimento automático do navegador: sem a caixa clara e o texto preto que o Chrome coloca */
+.linha-campo input:-webkit-autofill,.linha-campo input:-webkit-autofill:hover,.linha-campo input:-webkit-autofill:focus,.linha-campo input:-webkit-autofill:active{-webkit-text-fill-color:var(--t1);caret-color:var(--t1);-webkit-box-shadow:0 0 0 1000px transparent inset;transition:background-color 99999s ease-out 0s}
+.linha-campo input:autofill{background:transparent!important;color:var(--t1)}
 .linha-campo .ok{flex:none;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:var(--mint);color:#04261A;transform:scale(0);transition:transform .35s var(--mola)}
 .linha-campo .ok svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2.8;stroke-linecap:round;stroke-linejoin:round}
 .linha-campo.valido .ok{transform:scale(1)}
