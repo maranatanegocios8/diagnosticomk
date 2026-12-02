@@ -613,6 +613,11 @@ button{font-family:inherit}
 .campo-tt{display:none;align-items:center;gap:8px;margin-top:2px;padding:6px 12px 6px 6px;border-radius:14px;background:rgba(255,255,255,.028);border:1px solid rgba(255,255,255,.08);transition:border-color .25s}
 .campo-tt:focus-within{border-color:rgba(184,164,255,.6);box-shadow:0 0 0 3px rgba(139,92,246,.14)}
 .extra-tt.aberto .add-tt{display:none}.extra-tt.aberto .campo-tt{display:flex;animation:surge .35s var(--ease)}
+.bloco-tt{display:none;margin-top:14px}
+.extra-tt.aberto .bloco-tt{display:block;animation:surge .35s var(--ease)}
+.rotulo-tt{display:flex;align-items:center;gap:9px;margin-bottom:6px;font:500 14px var(--sans);color:var(--t2)}
+.rotulo-tt small{font-size:12px;color:var(--t4);font-weight:400}
+.bloco-tt .msg{min-height:20px;margin-top:10px}
 .pre-tt{font-family:var(--mono);font-size:12.5px;color:var(--t3);white-space:nowrap}
 .campo-tt input{flex:1;min-width:0;background:none;border:0;outline:0;color:var(--t1);font:500 16px var(--sans);padding:8px 0;caret-color:var(--iris-300)}
 .extra-tt .msg{min-height:0;margin-top:6px}
@@ -2079,8 +2084,12 @@ function htmlPasso(p) {
       <div class="previa-link vidro" id="previa"><span class="ico ${p.rede}">${ic(p.rede === "ig" ? "instagram" : "tiktok")}</span><span class="txt"><small>${host}</small><b id="previa-v">${esc(E[p.id] || "seuperfil")}</b></span><span class="st" id="previa-st">aguardando</span></div>
       ${p.rede === "ig" ? `<div class="extra-tt${E.tiktok ? " aberto" : ""}" id="extra-tt">
         <button type="button" class="add-tt" id="add-tt"><span class="ico xs tt">${ic("tiktok")}</span>Também tenho TikTok <small>opcional</small></button>
-        <label class="campo-tt"><span class="ico sm tt">${ic("tiktok")}</span><span class="pre-tt">tiktok.com/@</span><input id="in-tiktok" maxlength="60" placeholder="perfil" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="next" value="${esc(E.tiktok || "")}"></label>
-        <div class="msg" id="msg-tt"></div></div>` : ""}
+        <div class="bloco-tt">
+          <div class="rotulo-tt"><span class="ico xs tt">${ic("tiktok")}</span>TikTok <small>opcional</small></div>
+          <div class="linha-campo" id="lc-tt"><span class="pre">@</span><input id="in-tiktok" maxlength="60" placeholder="seuperfil" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="next" value="${esc(E.tiktok || "")}"><span class="ok">${ICONE_OK}</span></div>
+          <div class="msg" id="msg-tt"></div>
+          <div class="previa-link vidro" id="previa-tt"><span class="ico tt">${ic("tiktok")}</span><span class="txt"><small>tiktok.com/@</small><b id="previa-tt-v">${esc(E.tiktok || "seuperfil")}</b></span><span class="st" id="previa-tt-st">aguardando</span></div>
+        </div></div>` : ""}
       ${pular(p.sem)}</div>`;
   }
   if (p.tipo === "gmaps") h += `<div class="entrada tarde" style="--d:${dDepois}ms">${linha(p.id, `maxlength="500" placeholder="${esc(p.ph)}" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="next"`, E.maps_url || "")}<div class="msg" id="msg"></div>
@@ -2195,6 +2204,14 @@ function checarValido() {
     else $("#previa-v").textContent = p.tipo === "gmaps" ? (ok ? "link do perfil recebido" : "cole o link do perfil") : (limpaArroba(raw) || "seuperfil");
     pv.classList.toggle("on", ok);
     $("#previa-st").textContent = ok ? (p.tipo === "url" ? "pronto" : "pronto para analisar") : "aguardando";
+  }
+  const tt = $("#in-tiktok");                                           // TikTok opcional: mesma resposta ao vivo do Instagram
+  if (tt) {
+    const nome = limpaArroba(tt.value.trim()), okT = /^[A-Za-z0-9._-]{1,40}$/.test(nome);
+    $("#lc-tt")?.classList.toggle("valido", okT);
+    $("#previa-tt-v").textContent = nome || "seuperfil";
+    $("#previa-tt").classList.toggle("on", okT);
+    $("#previa-tt-st").textContent = okT ? "pronto para analisar" : "aguardando";
   }
   const esperaBotao = ["texto", "arroba", "url", "gmaps", "zap", "email"].includes(p.tipo) && !p.opcional && !ok;
   $("#avancar").classList.toggle("espera", esperaBotao);
