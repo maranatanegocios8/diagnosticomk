@@ -2584,6 +2584,11 @@ $("#voltar").addEventListener("click", anterior);
 
 /* o "voltar" do celular volta uma pergunta em vez de sair da página */
 history.replaceState({ raiox: "capa" }, "");
+document.addEventListener("click", (e) => {
+  if (!e.target.closest("[data-inicio]")) return;
+  try { sessionStorage.removeItem("raiox_r"); } catch {}
+  location.href = location.pathname;
+});
 addEventListener("popstate", () => {
   if ($("#t-quiz").classList.contains("ativa")) { if (atual > 0) history.pushState({ raiox: "quiz" }, ""); anterior(); }
 });
@@ -2789,8 +2794,9 @@ function relatorioHTML(R) {
 
   return `
   <div class="rel-ferramentas">
-    <img src="${CONFIG.LOGO}" alt="Maranata Marketing"><b>Diagnóstico MK de ${esc(R.negocio)}</b>
+    <img src="${CONFIG.LOGO}" alt="Maranata Marketing" data-inicio style="cursor:pointer"><b>Diagnóstico MK de ${esc(R.negocio)}</b>
     <button class="pdf" type="button" data-pdf><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>Baixar PDF</button>
+    <button class="icone" type="button" aria-label="Voltar ao início" title="Voltar ao início" data-inicio><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11.5 12 4l9 7.5M5.5 10v10h13V10"/></svg></button>
     <button class="icone" type="button" aria-label="Compartilhar" data-compartilhar><svg viewBox="0 0 24 24" fill="none"><path d="M12 3v12M7.5 7.5 12 3l4.5 4.5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
   </div>
   <article class="rel"><table class="pg"><thead><tr><td><div class="pg-esp"></div></td></tr></thead><tfoot><tr><td><div class="pg-esp"></div></td></tr></tfoot><tbody><tr><td>
