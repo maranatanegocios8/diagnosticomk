@@ -2690,7 +2690,9 @@ function mostrarEntrega(negocio) {
   $("#ent-txt").textContent = E.emailAtivo && E.email
     ? `O relatório continua sendo montado e o link chega no seu e-mail (${E.email}).`
     : "O relatório continua sendo montado e fica salvo no link do seu Diagnóstico MK.";
-  const msg = `Oi! Acabei de fazer o Diagnóstico MK${negocio ? ` da ${negocio}` : ""}. Quero receber o relatório por aqui: ${E.link}`;
+  // só o ID do diagnóstico (sem link): a equipe localiza o relatório e envia para o cliente
+  const idDiag = (String(E.link || "").match(/[?&]r=([0-9a-f-]{36})/i) || [])[1] || "";
+  const msg = `Oi! Acabei de fazer o Diagnóstico MK${negocio ? ` da ${negocio}` : ""}. Quero receber o relatório por aqui.${idDiag ? `\n\nID do diagnóstico: ${idDiag}` : ""}`;
   $("#ent-zap").href = `https://wa.me/${CONFIG.WHATSAPP}?text=${encodeURIComponent(msg)}`;
   $("#ent-zap").innerHTML = `${ZAP_ICONE}Receber o relatório no WhatsApp`;
   $("#entrega").hidden = false;
