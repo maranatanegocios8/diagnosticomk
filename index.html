@@ -2080,7 +2080,7 @@ const PASSOS = [
   { id: "marco1", g: 0, tipo: "marco", icone: "pin",
     etq: "Etapa 1 de 4 concluída",
     titulo: () => `Já sabemos com quem ${nomeNeg()} disputa clientes.`,
-    porque: "Com o ramo e a cidade, já dá para buscar os concorrentes. Agora, a vitrine digital: 3 perguntas, começando pelo seu perfil no Google.",
+    porque: "Com o ramo e a cidade, já dá para buscar os concorrentes. Agora, a vitrine digital: 4 perguntas, começando pelo seu perfil no Google.",
     itens: () => [
       ["pin", `Concorrentes em ${E.cidade || "sua cidade"}`, `quem aparece na busca por "${(segAtual() || "seu ramo").toLowerCase()}"`],
       ["estrela", "Reputação dos concorrentes", "nota e número de avaliações de cada um no Google"],
@@ -2094,6 +2094,10 @@ const PASSOS = [
     titulo: () => `Qual é o Instagram de ${nomeNeg()}?`,
     porque: "Vamos medir frequência de posts, Reels, engajamento real, bio e link.",
     ph: "seuperfil", sem: "Não tenho Instagram" },
+  { id: "tiktok", g: 1, peso: 3, secao: "Presença online", tipo: "arroba", rede: "tt",
+    titulo: () => `E o TikTok de ${nomeNeg()}?`,
+    porque: "Vamos medir a frequência dos vídeos e o alcance de cada um.",
+    ph: "seuperfil", sem: "Não tenho TikTok" },
   { id: "site", g: 1, peso: 8, secao: "Presença online", tipo: "url",
     titulo: () => "Qual é o endereço do seu site?",
     porque: "Vamos ler as páginas e conferir celular, segurança, botão de WhatsApp e agendamento.",
@@ -2286,13 +2290,6 @@ function htmlPasso(p) {
     const host = p.rede === "ig" ? "instagram.com/" : "tiktok.com/@";
     h += `<div class="entrada tarde" style="--d:${dDepois}ms">${linha(p.id, `maxlength="60" placeholder="${esc(p.ph)}" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="next"`, E[p.id], `<span class="pre">@</span>`)}<div class="msg" id="msg"></div>
       <div class="previa-link vidro" id="previa"><span class="ico ${p.rede}">${ic(p.rede === "ig" ? "instagram" : "tiktok")}</span><span class="txt"><small>${host}</small><b id="previa-v">${esc(E[p.id] || "seuperfil")}</b></span><span class="st" id="previa-st">aguardando</span></div>
-      ${p.rede === "ig" ? `<div class="extra-tt aberto" id="extra-tt">
-        <div class="bloco-tt">
-          <div class="rotulo-tt"><span class="ico xs tt">${ic("tiktok")}</span>TikTok <small>opcional</small></div>
-          <div class="linha-campo" id="lc-tt"><span class="pre">@</span><input id="in-tiktok" maxlength="60" placeholder="seuperfil" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="next" value="${esc(E.tiktok || "")}"><span class="ok">${ICONE_OK}</span></div>
-          <div class="msg" id="msg-tt"></div>
-          <div class="previa-link vidro" id="previa-tt"><span class="ico tt">${ic("tiktok")}</span><span class="txt"><small>tiktok.com/@</small><b id="previa-tt-v">${esc(E.tiktok || "seuperfil")}</b></span><span class="st" id="previa-tt-st">aguardando</span></div>
-        </div></div>` : ""}
       ${pular(p.sem)}</div>`;
   }
   if (p.tipo === "gmaps") h += `<div class="entrada tarde" style="--d:${dDepois}ms">${linha(p.id, `maxlength="500" placeholder="${esc(p.ph)}" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="next"`, E.maps_url || "")}<div class="msg" id="msg"></div>
@@ -2411,21 +2408,12 @@ function checarValido() {
     pv.classList.toggle("on", ok);
     $("#previa-st").textContent = ok ? (p.tipo === "url" ? "pronto" : "pronto para analisar") : "aguardando";
   }
-  const tt = $("#in-tiktok");                                           // TikTok opcional: mesma resposta ao vivo do Instagram
-  if (tt) {
-    const nome = limpaArroba(tt.value.trim()), okT = /^[A-Za-z0-9._-]{1,40}$/.test(nome);
-    $("#lc-tt")?.classList.toggle("valido", okT);
-    $("#previa-tt-v").textContent = nome || "seuperfil";
-    $("#previa-tt").classList.toggle("on", okT);
-    $("#previa-tt-st").textContent = okT ? "pronto para analisar" : "aguardando";
-  }
   const esperaBotao = ["texto", "arroba", "url", "gmaps", "zap", "email"].includes(p.tipo) && !p.opcional && !ok;
   $("#avancar").classList.toggle("espera", esperaBotao);
 }
 
 function ligarPasso(p) {
   if (p.tipo === "escolha") $$(".opcao").forEach((b) => b.addEventListener("click", (ev) => escolher(p, b, ev)));
-  if ($("#add-tt")) $("#add-tt").addEventListener("click", () => { vibrar(); $("#extra-tt").classList.add("aberto"); $("#in-tiktok").focus(); });
   if ($("#sem2")) $("#sem2").addEventListener("click", () => {
     E.maps_url = ""; E.respostas.tem_google = "nao_sei"; respondidos.add(p.id);
     vibrar(); atualizarPrecisao($("#sem2")); avancarPara(1);
@@ -2433,7 +2421,6 @@ function ligarPasso(p) {
   if ($("#sem")) $("#sem").addEventListener("click", () => {
     E[p.id] = "";
     if (p.tipo === "gmaps") { E.maps_url = ""; E.respostas.tem_google = "nao"; }
-    if (p.rede === "ig") { const t = limpaArroba(($("#in-tiktok")?.value || "").trim()); E.tiktok = /^[A-Za-z0-9._-]{1,40}$/.test(t) ? t : ""; }
     if (p.opcional) respondidos.delete(p.id); else respondidos.add(p.id);
     vibrar(); atualizarPrecisao(p.opcional ? null : $("#sem")); avancarPara(1);
   });
@@ -2510,11 +2497,6 @@ function coletar(p) {
     E[p.id] = p.normaliza ? (p.normaliza(x) || x) : x; if (x) respondidos.add(p.id); else respondidos.delete(p.id); return true;
   }
   if (p.tipo === "arroba") {
-    if (p.rede === "ig") {
-      const t = limpaArroba(v("tiktok"));
-      if (t && !/^[A-Za-z0-9._-]{1,40}$/.test(t)) { $("#msg-tt").textContent = "Use só o nome do perfil do TikTok, sem espaços."; vibrar([10, 40, 10]); return false; }
-      E.tiktok = t;
-    }
     const x = limpaArroba(v(p.id));
     if (!x) return erroCampo(`Escreva o @ ou toque em "${p.sem}".`);
     if (!/^[A-Za-z0-9._-]{1,40}$/.test(x)) return erroCampo("Use só o nome do perfil, sem espaços.");
