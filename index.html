@@ -2123,8 +2123,7 @@ function htmlPasso(p) {
     const host = p.rede === "ig" ? "instagram.com/" : "tiktok.com/@";
     h += `<div class="entrada tarde" style="--d:${dDepois}ms">${linha(p.id, `maxlength="60" placeholder="${esc(p.ph)}" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="next"`, E[p.id], `<span class="pre">@</span>`)}<div class="msg" id="msg"></div>
       <div class="previa-link vidro" id="previa"><span class="ico ${p.rede}">${ic(p.rede === "ig" ? "instagram" : "tiktok")}</span><span class="txt"><small>${host}</small><b id="previa-v">${esc(E[p.id] || "seuperfil")}</b></span><span class="st" id="previa-st">aguardando</span></div>
-      ${p.rede === "ig" ? `<div class="extra-tt${E.tiktok ? " aberto" : ""}" id="extra-tt">
-        <button type="button" class="add-tt" id="add-tt"><span class="ico xs tt">${ic("tiktok")}</span>Também tenho TikTok <small>opcional</small></button>
+      ${p.rede === "ig" ? `<div class="extra-tt aberto" id="extra-tt">
         <div class="bloco-tt">
           <div class="rotulo-tt"><span class="ico xs tt">${ic("tiktok")}</span>TikTok <small>opcional</small></div>
           <div class="linha-campo" id="lc-tt"><span class="pre">@</span><input id="in-tiktok" maxlength="60" placeholder="seuperfil" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="next" value="${esc(E.tiktok || "")}"><span class="ok">${ICONE_OK}</span></div>
