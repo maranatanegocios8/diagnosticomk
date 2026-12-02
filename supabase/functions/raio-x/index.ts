@@ -267,7 +267,7 @@ async function enviarEmail(row: any) {
   </td></tr>
   <tr><td bgcolor="#FFFFFF" style="background:#FFFFFF;padding:28px 28px 8px;font-family:${SANS};color:#17132B">
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
-      <td width="120" valign="middle" align="center" style="padding-right:18px"><div style="width:104px;height:104px;border-radius:52px;border:8px solid ${cor};text-align:center;font-family:${SANS}"><div style="font-size:38px;line-height:88px;font-weight:bold;color:#17132B">${escHtml(nota)}</div></div><div style="font-size:12px;color:#6B6880;margin-top:6px">de 10</div></td>
+      <td width="120" valign="middle" align="center" style="padding-right:18px"><table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center" style="border-collapse:separate"><tr><td width="88" height="88" align="center" valign="middle" style="width:88px;height:88px;border:8px solid ${cor};border-radius:52px;text-align:center;vertical-align:middle;font-family:${SANS};font-size:34px;line-height:34px;mso-line-height-rule:exactly;font-weight:bold;color:#17132B;padding:0">${escHtml(nota)}</td></tr></table><div style="font-size:12px;color:#6B6880;margin-top:6px">de 10</div></td>
       <td valign="middle" style="font-family:${SANS}"><div style="font-size:11px;letter-spacing:1.6px;text-transform:uppercase;color:#6B6880">Nota geral da presença digital</div>
         <div style="font-size:19px;line-height:1.3;font-weight:bold;color:#17132B;margin-top:6px">${escHtml(r.veredito || "")}</div></td>
     </tr></table>
