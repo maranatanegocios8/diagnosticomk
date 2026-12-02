@@ -768,6 +768,11 @@ body.relatorio::before,body.relatorio::after{display:none}
 .rel-ferramentas .pdf{appearance:none;border:0;cursor:pointer;display:inline-flex;align-items:center;gap:8px;font:500 14px var(--sans);color:#fff;background:#6D3AED;border-radius:999px;padding:10px 16px;box-shadow:0 8px 20px -10px rgba(109,58,237,.8)}
 .rel-ferramentas .pdf svg{width:16px;height:16px}
 .rel-ferramentas .icone{color:#17132B;width:40px;height:40px}
+.refazer{appearance:none;cursor:pointer;display:inline-flex;align-items:center;gap:7px;font:500 13.5px var(--sans);color:#4A2BB0;background:#fff;border:1px solid #D9D2F3;border-radius:999px;padding:9px 14px;flex:none;transition:background .2s}
+.refazer:hover{background:#F3EFFF}.refazer svg{width:16px;height:16px}
+.refazer-a{margin-left:auto;color:var(--t1);background:rgba(245,242,255,.06);border-color:var(--linha-2)}
+.refazer-a:hover{background:rgba(245,242,255,.12)}
+#t-analise .topo{display:flex;align-items:center}
 .rel{--tinta:#17132B;--t2:#4A4566;--t3:#5F5A7C;--linha:#C9BFE8;--roxo:#6D3AED;--roxo-bg:#F5F1FF;--roxo-borda:#E3D9FF;
   --bom:#16A34A;--razoavel:#CA8A04;--atencao:#EA580C;--ruim:#DC2626;--cinza-f:#9CA3AF;
   font-family:var(--sans);color:var(--tinta);background:#E7E1F7;max-width:880px;margin:0 auto;padding:16px 16px calc(120px + var(--seguro));line-height:1.5}
@@ -1337,7 +1342,7 @@ body:not([data-tela="t-capa"]) .cookies .ck-longo{display:none}
 
 <!-- ================= ANÁLISE ================= -->
 <section class="tela" id="t-analise">
-  <header class="topo"><span class="marca"><img class="logo-m" alt="" src="">Diagnóstico MK</span></header>
+  <header class="topo"><span class="marca"><img class="logo-m" alt="" src="">Diagnóstico MK</span><button class="refazer refazer-a" type="button" data-inicio><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>Refazer</button></header>
   <div class="corpo">
     <div class="radar" aria-hidden="true">
       <svg viewBox="0 0 190 190">
@@ -2796,7 +2801,7 @@ function relatorioHTML(R) {
   <div class="rel-ferramentas">
     <img src="${CONFIG.LOGO}" alt="Maranata Marketing" data-inicio style="cursor:pointer"><b>Diagnóstico MK de ${esc(R.negocio)}</b>
     <button class="pdf" type="button" data-pdf><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>Baixar PDF</button>
-    <button class="icone" type="button" aria-label="Voltar ao início" title="Voltar ao início" data-inicio><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11.5 12 4l9 7.5M5.5 10v10h13V10"/></svg></button>
+    <button class="refazer" type="button" data-inicio><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>Refazer</button>
     <button class="icone" type="button" aria-label="Compartilhar" data-compartilhar><svg viewBox="0 0 24 24" fill="none"><path d="M12 3v12M7.5 7.5 12 3l4.5 4.5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
   </div>
   <article class="rel"><table class="pg"><thead><tr><td><div class="pg-esp"></div></td></tr></thead><tfoot><tr><td><div class="pg-esp"></div></td></tr></tfoot><tbody><tr><td>

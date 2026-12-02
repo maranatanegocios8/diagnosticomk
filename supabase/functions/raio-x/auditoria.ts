@@ -122,6 +122,74 @@ const juntar = (xs: string[]) => xs.length <= 1 ? (xs[0] || "") : `${xs.slice(0,
 const minus = (n: string) => (/^(Instagram|TikTok|Google)/.test(n) ? n : n.charAt(0).toLowerCase() + n.slice(1));
 const sem = (s: string) => s.replace(/\s+/g, " ").trim();
 
+// ======================= ÉTICA PROFISSIONAL =======================
+// Profissões com conselho de classe têm regras próprias de publicidade. Para elas, o relatório NÃO sugere
+// depoimento, antes e depois, "comente QUERO", promoção, preço, sorteio nem pedido de avaliação, e as
+// recomendações citam a norma do conselho. É uma orientação geral: a norma vigente do conselho sempre prevalece.
+export type Etica = { id: string; conselho: string; norma: string; quem: string; registro: string };
+const ETICAS: [RegExp, Etica][] = [
+  [/psicolog|neuropsicolog|psicoterap/, { id: "psicologia", conselho: "CFP", norma: "Código de Ética Profissional do Psicólogo (CFP)", quem: "paciente", registro: "CRP" }],
+  [/odont|dentist|ortodon|implant/, { id: "odontologia", conselho: "CFO", norma: "Código de Ética Odontológica (CFO)", quem: "paciente", registro: "CRO" }],
+  [/nutri/, { id: "nutricao", conselho: "CFN", norma: "Código de Ética do Nutricionista (CFN)", quem: "paciente", registro: "CRN" }],
+  [/fisioterap|terapia ocupacional|pilates e fisio|pilates clinico|reabilitacao fisica/, { id: "fisioterapia", conselho: "COFFITO", norma: "Código de Ética do COFFITO", quem: "paciente", registro: "CREFITO" }],
+  [/fonoaudi/, { id: "fonoaudiologia", conselho: "CFFa", norma: "Código de Ética da Fonoaudiologia (CFFa)", quem: "paciente", registro: "CRFa" }],
+  [/enfermag|enfermeir/, { id: "enfermagem", conselho: "COFEN", norma: "Código de Ética dos Profissionais de Enfermagem (COFEN)", quem: "paciente", registro: "COREN" }],
+  [/veterin/, { id: "veterinaria", conselho: "CFMV", norma: "Código de Ética do Médico-Veterinário (CFMV)", quem: "tutor", registro: "CRMV" }],
+  [/farmac/, { id: "farmacia", conselho: "CFF", norma: "Código de Ética Farmacêutica (CFF)", quem: "cliente", registro: "CRF" }],
+  [/advoc|advogad|juridic|previdenciar|trabalhista/, { id: "advocacia", conselho: "OAB", norma: "Código de Ética e Disciplina da OAB e o Provimento 205/2021 (publicidade na advocacia)", quem: "cliente", registro: "OAB" }],
+  [/contab|contador/, { id: "contabilidade", conselho: "CFC", norma: "Código de Ética Profissional do Contador (CFC)", quem: "cliente", registro: "CRC" }],
+  [/arquitet/, { id: "arquitetura", conselho: "CAU", norma: "Código de Ética e Disciplina do CAU", quem: "cliente", registro: "CAU" }],
+  [/engenh/, { id: "engenharia", conselho: "CONFEA", norma: "Código de Ética Profissional do sistema Confea/Crea", quem: "cliente", registro: "CREA" }],
+  [/biomed/, { id: "biomedicina", conselho: "CFBM", norma: "Código de Ética do Biomédico (CFBM)", quem: "paciente", registro: "CRBM" }],
+  [/psiquiatr|medic|cardiolog|dermatolog|pediatr|ginecolog|urolog|ortoped|otorrino|endocrin|oftalmolog|clinica de olhos|gastroenterolog|neurolog|oncolog|nefrolog|hemodialise|obstetric|geriatr|cirurgia plastica|anestesi|clinica do sono|clinica de imagem|pronto atendimento|laboratorio|home care/, { id: "medicina", conselho: "CFM", norma: "Código de Ética Médica e a Resolução CFM 2.336/2023 (publicidade médica)", quem: "paciente", registro: "CRM" }],
+];
+export function eticaDe(segmento: string): Etica | null {
+  const t = (segmento || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+  if (/equipamentos|material hospitalar|artigos|loja de|distribuidora|software/.test(t)) return null; // comércio e produto não têm conselho
+  for (const [re, e] of ETICAS) if (re.test(t)) return e;
+  return null;
+}
+// o que a Maranata entrega em cada área quando há código de ética (substitui o texto padrão da área)
+const ENTREGA_ETICA = (e: Etica): Record<string, string> => ({
+  instagram: `Criamos o Instagram profissional com bio, visual, registro no ${e.registro} e link para o WhatsApp, seguindo o ${e.norma}.`,
+  ig_frequencia: `Cuidamos do calendário e da produção de posts educativos do mês inteiro, dentro do ${e.norma}.`,
+  ig_formatos: `Roteirizamos, gravamos e editamos Reels educativos (dúvidas, explicações, bastidores do método), sem promessa de resultado nem divulgação de casos, conforme o ${e.norma}.`,
+  ig_engajamento: `Criamos conteúdos educativos, caixas de pergunta e enquetes que geram conversa de forma natural, sem "comente QUERO", sorteio ou promoção, e respondemos os comentários com sigilo.`,
+  ig_legendas: `Escrevemos legendas informativas, que terminam apenas com o canal de contato de forma discreta, sem apelo de venda, urgência, promoção ou promessa de resultado.`,
+  ig_link: "Configuramos o link da bio direto para o WhatsApp ou a agenda, com mensagem de atendimento clara e sem apelo comercial.",
+  ig_bio: `Reescrevemos nome e bio com a especialidade, a cidade e o número do ${e.registro}, como a norma exige, para você ser encontrado e passar confiança.`,
+  ig_conta: "Deixamos a conta profissional configurada, com categoria, botões de contato e estatísticas ativos.",
+  ig_fixados: `Montamos os posts fixados com apresentação e currículo do profissional, o registro no ${e.registro} e o conteúdo educativo de maior alcance, sem depoimentos nem resultados de ${e.quem}s.`,
+  ig_destaques: "Criamos os destaques Sobre mim, Dúvidas frequentes, Como funciona o atendimento e Onde fica, que respondem o essencial sem expor ninguém.",
+  ig_prova: `Mostramos autoridade de forma ética: formação, especialização, conteúdo educativo e participação em eventos. Sem depoimentos, antes e depois ou casos de ${e.quem}s, que o ${e.norma} restringe.`,
+  google_perfil: `Otimizamos o seu Perfil da Empresa (categoria, horário, links e posts informativos) com fotos de fachada, ambiente e equipe, sem fotos de ${e.quem}s ou de antes e depois.`,
+  avaliacoes: `Cuidamos da reputação no Google dentro do ${e.norma}: respondemos as avaliações com sigilo, sem confirmar atendimento e sem expor ${e.quem}, e não pedimos nem divulgamos depoimentos.`,
+  busca: "Trabalhamos perfil completo, categoria certa e conteúdo informativo local para levar o seu consultório ou escritório ao topo do Maps na sua cidade, sem promoções.",
+  site: `Criamos (ou refazemos) o seu site rápido no celular, com serviços, formação, registro no ${e.registro}, mapa e botões de WhatsApp e agenda, sem depoimentos, promoções ou promessa de resultado.`,
+  conexao: "Ligamos Instagram, Google e site num caminho único até o seu WhatsApp, sem cliente se perdendo no meio.",
+  tiktok: `Adaptamos Reels educativos para o TikTok e cuidamos da frequência, sem humor que exponha ${e.quem}s e sem promessa de resultado, conforme o ${e.norma}.`,
+  atendimento: `Configuramos o WhatsApp Business com respostas rápidas e agendamento online, e, se fizer sentido, anúncios apenas informativos, sem preço, promoção ou promessa de resultado, como pede o ${e.norma}.`,
+});
+const ENTREGA_ACAO_ETICA = (e: Etica): [RegExp, string][] => [
+  [/^Revisar posts com depoimentos/, `Revisamos o perfil, retiramos ou ajustamos o que a norma restringe e deixamos um padrão de conteúdo educativo, seguro para o seu registro no ${e.registro}.`],
+  [/^Publicar 1 conteúdo educativo/, "Planejamos, escrevemos e publicamos 1 conteúdo educativo por semana (carrossel, Reels ou artigo), mostrando a sua autoridade sem expor ninguém."],
+  [/^Gerar conversa com conteúdo educativo/, "Criamos caixas de pergunta, enquetes e conteúdos que convidam à dúvida, e respondemos tudo com sigilo, sem sorteio, promoção ou apelo."],
+  [/^Fechar a legenda com o canal de contato/, "Escrevemos todas as legendas informativas, terminando só com o canal de contato, de forma discreta."],
+  [/^Fixar 3 posts/, "Criamos os 3 fixados: quem é o profissional (formação e registro), como funciona o atendimento e o conteúdo educativo de maior alcance."],
+  [/^Criar os destaques Sobre mim/, "Desenhamos e publicamos os destaques Sobre mim, Dúvidas frequentes, Como funciona o atendimento e Onde fica."],
+  [/^Cuidar da reputação no Google/, `Montamos a rotina de reputação do Perfil da Empresa: perfil completo, respostas éticas (sem confirmar atendimento) e monitoramento, sem pedir nem divulgar depoimentos, conforme o ${e.norma}.`],
+  [/^Responder as avaliações negativas/, "Respondemos com cordialidade e sigilo, sem confirmar que a pessoa é atendida nem discutir o caso, e convidamos a conversar por canal privado."],
+  [/^Responder todas as avaliações/, "Respondemos as avaliações com cordialidade e sigilo, sem confirmar atendimento nem expor detalhes."],
+  [/^Recuperar a nota/, "Tratamos as críticas com respostas éticas e sigilosas e melhoramos o perfil, sem pedir nem incentivar depoimentos."],
+  [/^Subir de 10 a 15 fotos/, "Selecionamos e publicamos fotos de fachada, ambiente e equipe, sem pacientes, sem antes e depois e sem resultados."],
+  [/^Publicar 2 Reels/, "Roteirizamos, gravamos ou editamos 2 Reels educativos por semana, com gancho nos primeiros segundos e legenda na tela, sem promessa de resultado."],
+  [/^Entrar no top 3/, "Rodamos o plano de visibilidade local (perfil completo, categoria certa e conteúdo informativo) e medimos a posição todo mês, sem pedir depoimentos nem fazer promoções."],
+  [/^Reescrever nome e bio/, `Reescrevemos nome e bio com especialidade, cidade, número do ${e.registro} e um canal de contato, sem apelo comercial.`],
+  [/^Criar um site próprio/, `Criamos o seu site, rápido no celular, com serviços, formação, registro no ${e.registro}, mapa e botões de WhatsApp e agendamento, sem depoimentos nem promoções.`],
+  [/^Postar no TikTok/, "Adaptamos os seus Reels educativos para o TikTok e publicamos por você, sem expor ninguém."],
+  [/^Trocar o "impulsionar"|^Testar anúncios/, `Estruturamos anúncios apenas informativos, sem preço, promoção ou promessa de resultado, dentro do ${e.norma}.`],
+];
+
 export function auditar(d: any, respostas: Record<string, string>, ctx: { negocio: string; segmento: string; cidade: string }) {
   const areas: Area[] = [];
   const acoes: Acao[] = [];
@@ -140,6 +208,8 @@ export function auditar(d: any, respostas: Record<string, string>, ctx: { negoci
   const mediaAvalConc = concs.length ? concs.reduce((a, x) => a + (x.avaliacoes || 0), 0) / concs.length : null;
   const concComSite = concs.filter((x) => x.tem_site).length;
   const cidadeCurta = ctx.cidade.split(/[-,/]/)[0].trim();
+  const et = eticaDe(ctx.segmento); // profissão com código de ética: troca depoimento, antes e depois, "comente QUERO", preço e pedido de avaliação
+  const quemE = et ? et.quem : "cliente";
 
   // ======================= INSTAGRAM =======================
   if (ig.pulado) {
@@ -199,8 +269,9 @@ export function auditar(d: any, respostas: Record<string, string>, ctx: { negoci
         encontrei: `Média de ${dec(ig.media_interacoes)} interações (curtidas e comentários) nos ${ig.posts_media_considerados} posts mais recentes` +
           (e !== null ? `, o equivalente a ${dec(e)}% dos seguidores.` : ".") +
           ` ${ig.posts_sem_comentario} deles não tiveram nenhum comentário; o máximo num post foi ${pl(ig.max_comentarios, "comentário", "comentários")}.`,
-        fazer: "Terminar 1 de cada 3 posts com uma pergunta ou com \"comente QUERO\", responder todos os comentários na primeira hora e voltar aos Reels." });
-      if (nota < 6) acao({ titulo: "Puxar conversa nos posts com pergunta ou \"comente QUERO\"", motivo: `A média é de ${dec(ig.media_interacoes)} interações por post e ${ig.posts_sem_comentario} dos últimos ${ig.posts_media_considerados} ficaram sem comentário.`, prioridade: "Média", prazo: "Esta semana", peso: 40, area: "ig_engajamento" });
+        fazer: et ? "Fazer posts educativos que convidam à dúvida (caixa de pergunta, enquete), sem pedir comentário em troca de oferta, sorteio ou promoção, e responder os comentários com sigilo."
+          : "Terminar 1 de cada 3 posts com uma pergunta ou com \"comente QUERO\", responder todos os comentários na primeira hora e voltar aos Reels." });
+      if (nota < 6) acao({ titulo: et ? "Gerar conversa com conteúdo educativo, caixa de pergunta e enquete" : "Puxar conversa nos posts com pergunta ou \"comente QUERO\"", motivo: `A média é de ${dec(ig.media_interacoes)} interações por post e ${ig.posts_sem_comentario} dos últimos ${ig.posts_media_considerados} ficaram sem comentário.`, prioridade: "Média", prazo: "Esta semana", peso: 40, area: "ig_engajamento" });
     }
     // ---- Legendas e chamadas
     {
@@ -211,10 +282,11 @@ export function auditar(d: any, respostas: Record<string, string>, ctx: { negoci
       if ((ig.hashtags_media ?? 0) > 15) nota -= 1;
       area({ chave: "ig_legendas", grupo: "instagram", nome: "Legendas e chamadas", nota: clamp10(nota),
         encontrei: `${cta} dos ${n} posts recentes ${vb(cta, "termina", "terminam")} com uma chamada para ação (agendar, chamar no WhatsApp, link da bio, comentar). Legenda média de ${fmt(ig.legenda_media)} caracteres e ${dec(ig.hashtags_media)} hashtags por post.`,
-        fazer: pct < 60
+        fazer: et ? "Fechar a legenda só com o canal de contato, de forma discreta e informativa, sem apelo de venda, urgência, promoção ou promessa de resultado."
+          : pct < 60
           ? "Fechar toda legenda com uma única chamada clara, como \"agende pelo link da bio\" ou \"chame no WhatsApp\". Uma chamada só, no final."
           : "Manter a chamada no final e variar o formato: pergunta, \"comente\" ou link da bio." });
-      if (pct < 40) acao({ titulo: "Colocar uma chamada para ação no fim de toda legenda", motivo: `Só ${cta} dos ${n} posts recentes ${vb(cta, "diz", "dizem")} ao cliente o que fazer depois de ler.`, prioridade: "Média", prazo: "Esta semana", peso: 38, area: "ig_legendas" });
+      if (pct < 40) acao({ titulo: et ? "Fechar a legenda com o canal de contato, de forma discreta" : "Colocar uma chamada para ação no fim de toda legenda", motivo: `Só ${cta} dos ${n} posts recentes ${vb(cta, "diz", "dizem")} ao cliente o que fazer depois de ler.`, prioridade: "Média", prazo: "Esta semana", peso: 38, area: "ig_legendas" });
     }
     // ---- Link da bio
     {
@@ -249,7 +321,7 @@ export function auditar(d: any, respostas: Record<string, string>, ctx: { negoci
         encontrei: (bio ? `Bio atual: "${bio.replace(/\n+/g, " / ").slice(0, 160)}${bio.length > 160 ? "…" : ""}".` : "A bio está vazia.") +
           (faltas.length ? ` Falta ${juntar(faltas)}.` : " Ela diz o que você faz, onde e como chamar.") +
           (nomeComPalavra ? "" : ` O campo nome ("${nomeCampo || ig.username}") não tem a palavra "${ctx.segmento.toLowerCase()}", que é o que as pessoas digitam na busca do Instagram.`),
-        fazer: `Nome: "${ctx.negocio} | ${ctx.segmento} em ${cidadeCurta}". Na bio: o que você faz, para quem, a cidade e uma chamada como "Agende pelo link ↓".` });
+        fazer: `Nome: "${ctx.negocio} | ${ctx.segmento} em ${cidadeCurta}". Na bio: o que você faz, para quem, a cidade${et ? `, o número do ${et.registro}` : ""} e uma chamada como "Agende pelo link ↓".` });
       if (nota < 7) acao({ titulo: "Reescrever nome e bio com segmento, cidade e chamada para agendar", motivo: faltas.length ? `Hoje falta ${juntar(faltas)}.` : "O nome não ajuda a ser encontrado na busca do Instagram.", prioridade: "Média", prazo: "7 dias", peso: 34, area: "ig_bio" });
     }
     // ---- Conta e contato
@@ -268,8 +340,9 @@ export function auditar(d: any, respostas: Record<string, string>, ctx: { negoci
       const nota = f >= 3 ? 9 : f === 2 ? 7 : f === 1 ? 5 : 3;
       area({ chave: "ig_fixados", grupo: "instagram", nome: "Posts fixados", nota,
         encontrei: f ? `${pl(f, "post fixado", "posts fixados")} no topo do perfil${f < 3 ? `; ${3 - f === 1 ? "sobra 1 vaga" : `sobram ${3 - f} vagas`}` : ""}.` : "Nenhum post fixado: quem visita o perfil vê só os últimos posts, não os melhores.",
-        fazer: "Fixar 3 posts: um que explica o que você faz e para quem, um com resultado ou depoimento de cliente e o Reels com mais alcance." });
-      if (f < 2) acao({ titulo: "Fixar 3 posts que vendem: apresentação, resultado e o Reels mais visto", motivo: "Os fixados são a primeira coisa que um cliente novo vê no perfil.", prioridade: "Média", prazo: "Hoje", peso: 32, area: "ig_fixados" });
+        fazer: et ? `Fixar 3 posts: quem é o profissional (formação e registro no ${et.registro}), como funciona o atendimento e o conteúdo educativo com mais alcance.`
+          : "Fixar 3 posts: um que explica o que você faz e para quem, um com resultado ou depoimento de cliente e o Reels com mais alcance." });
+      if (f < 2) acao({ titulo: et ? "Fixar 3 posts: apresentação, atendimento e o conteúdo educativo mais visto" : "Fixar 3 posts que vendem: apresentação, resultado e o Reels mais visto", motivo: "Os fixados são a primeira coisa que um cliente novo vê no perfil.", prioridade: "Média", prazo: "Hoje", peso: 32, area: "ig_fixados" });
     }
     // ---- Destaques
     {
@@ -278,18 +351,31 @@ export function auditar(d: any, respostas: Record<string, string>, ctx: { negoci
         const nota = h >= 5 ? 8 : h >= 3 ? 7 : h >= 1 ? 5 : 3;
         area({ chave: "ig_destaques", grupo: "instagram", nome: "Destaques", nota,
           encontrei: h ? `O perfil tem ${pl(h, "destaque", "destaques")}.` : "O perfil não tem destaques: os stories somem em 24 horas e não ficam como vitrine.",
-          fazer: "Organizar os destaques em: Serviços e preços, Resultados, Depoimentos, Como agendar e Onde fica." });
-        if (h < 3) acao({ titulo: "Criar os destaques Serviços, Resultados, Depoimentos e Como agendar", motivo: h ? `Hoje são ${h}; os destaques respondem as dúvidas antes da conversa.` : "Hoje não há nenhum; os destaques respondem as dúvidas antes da conversa.", prioridade: "Média", prazo: "15 dias", peso: 24, area: "ig_destaques" });
+          fazer: et ? "Organizar os destaques em: Sobre mim, Dúvidas frequentes, Como funciona o atendimento e Onde fica, sem resultados nem depoimentos."
+            : "Organizar os destaques em: Serviços e preços, Resultados, Depoimentos, Como agendar e Onde fica." });
+        if (h < 3) acao({ titulo: et ? "Criar os destaques Sobre mim, Dúvidas, Como funciona o atendimento e Onde fica" : "Criar os destaques Serviços, Resultados, Depoimentos e Como agendar", motivo: h ? `Hoje são ${h}; os destaques respondem as dúvidas antes da conversa.` : "Hoje não há nenhum; os destaques respondem as dúvidas antes da conversa.", prioridade: "Média", prazo: "15 dias", peso: 24, area: "ig_destaques" });
       }
     }
     // ---- Prova e resultados
     {
       const pv = ig.posts_com_prova || 0, n = ig.posts_analisados || 0;
+      if (et) {
+        // com código de ética, divulgar resultado, depoimento ou caso de cliente é o risco, não a virtude
+        const nota = pv === 0 ? 9 : pv === 1 ? 6 : pv <= 3 ? 4 : 2;
+        area({ chave: "ig_prova", grupo: "instagram", nome: "Autoridade e conteúdo ético", nota,
+          encontrei: pv === 0
+            ? `Nenhum dos ${n} posts recentes parece divulgar resultado, depoimento ou ${quemE} atendido. Isso está de acordo com o ${et.norma}. O próximo passo é reforçar a autoridade com conteúdo educativo.`
+            : `${pv} dos ${n} posts recentes ${vb(pv, "parece falar", "parecem falar")} de resultado, depoimento ou ${quemE} atendido. O ${et.norma} restringe esse tipo de divulgação; vale revisar ${vb(pv, "o post", "os posts")}.`,
+          fazer: "" });
+        if (pv > 0) acao({ titulo: `Revisar posts com depoimentos ou resultados de ${quemE}s`, motivo: `${pv} dos ${n} posts recentes ${vb(pv, "parece divulgar", "parecem divulgar")} resultado, depoimento ou ${quemE}; isso pode contrariar o ${et.norma}.`, prioridade: "Alta", prazo: "Hoje", peso: 74, area: "ig_prova" });
+        else acao({ titulo: "Publicar 1 conteúdo educativo por semana", motivo: "Conteúdo educativo é a forma ética de mostrar autoridade e ser lembrado na hora da escolha.", prioridade: "Média", prazo: "7 dias", peso: 34, area: "ig_prova" });
+      } else {
       const nota = pv >= 4 ? 8 : pv >= 2 ? 6 : pv === 1 ? 5 : 3;
       area({ chave: "ig_prova", grupo: "instagram", nome: "Prova e resultados", nota,
         encontrei: `${pv} dos ${n} posts recentes ${vb(pv, "fala", "falam")} de resultado, depoimento ou cliente atendido.` + (pv === 0 ? " O perfil mostra o serviço, mas não a prova de que ele funciona." : ""),
         fazer: "Publicar 1 prova por semana: antes e depois, depoimento em vídeo ou print de avaliação do Google, sempre com autorização do cliente." });
       if (pv < 2) acao({ titulo: "Publicar 1 resultado ou depoimento de cliente por semana", motivo: `Só ${pv} dos ${n} posts recentes ${vb(pv, "mostra", "mostram")} prova; é o que convence quem ainda não te conhece.`, prioridade: pv === 0 ? "Alta" : "Média", prazo: "7 dias", peso: pv === 0 ? 50 : 36, area: "ig_prova" });
+      }
     }
   }
 
@@ -348,6 +434,11 @@ export function auditar(d: any, respostas: Record<string, string>, ctx: { negoci
         if ((rel !== null && rel < 0.6) || g.avaliacoes < 20) acao({ titulo: "Pedir avaliação no Google a todo cliente atendido", motivo: mediaAvalConc ? `São ${fmt(g.avaliacoes)} avaliações contra ${fmt(Math.round(mediaAvalConc))} em média dos concorrentes; volume de avaliações pesa na posição do Maps.` : `São ${fmt(g.avaliacoes)} avaliações; volume pesa na posição do Maps e na confiança.`, prioridade: "Alta", prazo: "Esta semana", peso: 70, area: "avaliacoes" });
         if (ult !== null && ult > 30 && !((rel !== null && rel < 0.6) || g.avaliacoes < 20)) acao({ titulo: "Voltar a receber avaliações toda semana", motivo: `A última avaliação é de ${pl(ult, "dia", "dias")} atrás; avaliações paradas passam a impressão de movimento fraco.`, prioridade: "Média", prazo: "Esta semana", peso: 46, area: "avaliacoes" });
         if (tr !== null && tr < 50 && !g.negativas_sem_resposta) acao({ titulo: "Responder todas as avaliações do Google", motivo: `Só ${tr}% das avaliações recentes têm resposta.`, prioridade: "Média", prazo: "Esta semana", peso: 42, area: "avaliacoes" });
+        if (et) {
+          // não pedimos nem incentivamos avaliação: troca os pedidos por reputação ética
+          for (let i = acoes.length - 1; i >= 0; i--) if (/^(Pedir avaliação|Voltar a receber avaliações)/.test(acoes[i].titulo)) acoes.splice(i, 1);
+          if ((rel !== null && rel < 0.6) || g.avaliacoes < 20) acao({ titulo: "Cuidar da reputação no Google dentro do código de ética", motivo: `Avaliações pesam no Maps, mas o ${et.norma} restringe pedir ou divulgar depoimentos; o caminho é perfil completo e respostas éticas.`, prioridade: "Média", prazo: "Esta semana", peso: 46, area: "avaliacoes" });
+        }
         if (n !== null && n < 4 && g.avaliacoes > 0) acao({ titulo: "Recuperar a nota do Google acima de 4 estrelas", motivo: `A nota é ${dec(n)}; a maioria dos consumidores descarta empresas abaixo de 4.`, prioridade: "Alta", prazo: "15 dias", peso: 88, area: "avaliacoes" });
       }
       // ---- Posição na busca
@@ -370,7 +461,7 @@ export function auditar(d: any, respostas: Record<string, string>, ctx: { negoci
     if (!s.tem_site) {
       const como = s.tipo === "link_bio" ? "um agregador de links" : s.tipo === "whatsapp" ? "só um link de WhatsApp" : s.tipo === "rede_social" ? "só as redes sociais" : null;
       area({ chave: "site", grupo: "site", nome: "Site", nota: s.tipo === "link_bio" ? 2 : 1,
-        encontrei: `Não encontramos um site próprio${como ? `: hoje você usa ${como}` : ""}. Quem te encontra no Google não tem uma página oficial com serviços, preços, fotos, localização e botão de agendar.` +
+        encontrei: `Não encontramos um site próprio${como ? `: hoje você usa ${como}` : ""}. Quem te encontra no Google não tem uma página oficial com ${et ? "serviços, formação, registro profissional" : "serviços, preços, fotos"}, localização e botão de agendar.` +
           (concs.length ? ` ${concComSite} de ${concs.length} concorrentes da busca têm site.` : ""),
         fazer: "Ter uma página própria, rápida no celular, com serviços, preços, fotos, mapa e botão de WhatsApp e de agendamento. É o que confirma a empresa para o Google e para as IAs que recomendam empresas." });
       acao({ titulo: "Criar um site próprio com botão de WhatsApp e agendamento", motivo: concs.length ? `${concComSite} de ${concs.length} concorrentes da busca já têm; sem site, você depende só do Instagram e do Maps.` : "Sem site, você depende só do Instagram e do Maps para ser encontrado.", prioridade: "Alta", prazo: "15 dias", peso: 82, area: "site" });
@@ -391,7 +482,7 @@ export function auditar(d: any, respostas: Record<string, string>, ctx: { negoci
         encontrei: `Analisamos ${pl(s.paginas, "página", "páginas")} de ${s.host || s.url}${s.origem && s.origem !== "informado" ? ` (link encontrado no ${s.origem})` : ""}. ` +
           (ok.length ? `Tem ${juntar(ok)}. ` : "") + (falta.length ? `Não encontramos ${juntar(falta)}. ` : "") +
           (s.sem_descricao ? `${pl(s.sem_descricao, "página está", "páginas estão")} sem descrição para o Google. ` : "Todas as páginas lidas têm descrição para o Google. ") +
-          (s.precos ? "" : "Não aparecem preços no texto. ") + (s.depoimentos ? "Há depoimentos ou avaliações no site." : "Não há depoimentos de clientes no texto lido."),
+          (et ? (s.depoimentos ? `Há depoimentos ou avaliações no site, o que o ${et.norma} restringe. ` : "") : (s.precos ? "" : "Não aparecem preços no texto. ") + (s.depoimentos ? "Há depoimentos ou avaliações no site." : "Não há depoimentos de clientes no texto lido.")),
         fazer: falta.length ? `Colocar ${juntar(falta.slice(0, 3))}${s.depoimentos ? "" : " e uma seção com 3 depoimentos de clientes"}.` : "Colocar depoimentos e as avaliações do Google na página inicial e testar a velocidade no PageSpeed Insights." });
       if (!s.whatsapp) acao({ titulo: "Colocar botão de WhatsApp com mensagem pronta no site", motivo: "É no WhatsApp que o cliente quer falar; sem o botão, parte dos visitantes desiste.", prioridade: "Alta", prazo: "Hoje", peso: 64, area: "site" });
       if (!s.mobile) acao({ titulo: "Adaptar o site para celular", motivo: "A maioria das buscas locais é feita no celular, e o site não tem versão adaptada.", prioridade: "Alta", prazo: "15 dias", peso: 60, area: "site" });
@@ -467,8 +558,10 @@ export function auditar(d: any, respostas: Record<string, string>, ctx: { negoci
 
   // ======================= O QUE A MARANATA FAZ =======================
   // troca o "passo a passo" por quem executa: a Maranata
-  for (const ar of areas) { if (ENTREGA[ar.chave]) ar.fazer = ENTREGA[ar.chave]; }
-  for (const ac of acoes) { ac.entrega = ENTREGA_ACAO.find(([re]) => re.test(ac.titulo))?.[1] ?? ENTREGA[ac.area]; }
+  const entregaArea = et ? { ...ENTREGA, ...ENTREGA_ETICA(et) } : ENTREGA;
+  const entregaAcao = et ? [...ENTREGA_ACAO_ETICA(et), ...ENTREGA_ACAO] : ENTREGA_ACAO;
+  for (const ar of areas) { if (entregaArea[ar.chave]) ar.fazer = entregaArea[ar.chave]; }
+  for (const ac of acoes) { ac.entrega = entregaAcao.find(([re]) => re.test(ac.titulo))?.[1] ?? entregaArea[ac.area]; }
 
   // ======================= NOTA GERAL =======================
   let soma = 0, pesos = 0;
@@ -546,7 +639,7 @@ export function auditar(d: any, respostas: Record<string, string>, ctx: { negoci
   if (g.encontrado && typeof g.nota === "number" && g.nota >= 4.6 && pos && pos > 3) rev.push({ valor: dec(g.nota), rotulo: "nota alta, mas pouco vista", peso: 70,
     texto: `Os seus clientes gostam de você. O problema não é a reputação, é aparecer: com nota ${dec(g.nota)} você está em ${pos}º no Maps. Isso se resolve.` });
   if (!s.tem_site && concs.length >= 2 && concComSite > 0) rev.push({ valor: `${concComSite} de ${concs.length}`, rotulo: "concorrentes já têm site", peso: 80,
-    texto: `Eles recebem quem chega do Google com preços, fotos e botão de agendar. Você depende só do Instagram e do Maps.` });
+    texto: `Eles recebem quem chega do Google com ${et ? "informações sobre o atendimento" : "preços"}, fotos e botão de agendar. Você depende só do Instagram e do Maps.` });
   if (ig.encontrado && !ig.privado && typeof ig.ultimo_post_dias === "number" && ig.ultimo_post_dias >= 14) rev.push({ valor: `${ig.ultimo_post_dias} dias`, rotulo: "sem postar no Instagram", peso: 75,
     texto: `Para quem chega agora, o perfil parece parado, e perfil parado passa a impressão de empresa parada.` });
   if (ig.encontrado && !ig.privado && typeof ig.ultimo_reels_dias === "number" && ig.ultimo_reels_dias >= 30 && (ig.reels || 0) > 0) rev.push({ valor: `${ig.ultimo_reels_dias} dias`, rotulo: "sem um Reels novo", peso: 55,
@@ -579,6 +672,7 @@ export function auditar(d: any, respostas: Record<string, string>, ctx: { negoci
     areas_google: porGrupo("google"),
     areas_site: porGrupo("site"),
     areas_outros: [...porGrupo("tiktok"), ...porGrupo("atendimento")],
+    etica: et ? { conselho: et.conselho, norma: et.norma } : null,
     // as 3 de maior impacto, mostradas do prazo mais próximo para o mais distante
     faca_agora: planoImpacto.slice(0, 3).sort((x, y) => (ORDEM_PRAZO[x.prazo] - ORDEM_PRAZO[y.prazo]) || ordenar(x, y)),
     plano,
