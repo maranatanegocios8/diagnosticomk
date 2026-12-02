@@ -1865,8 +1865,8 @@ function aplicarSugestaoRamo() {
   const s = ramoPeloNome(E.negocio);
   if (!s) { if (E._sugRamo && E.segmento === E._sugRamo) E.segmento = ""; E._sugRamo = ""; return; }
   if (!E.segmento || E.segmento === E._sugRamo) {
-    E.segmento = s.ramo; E._sugRamo = s.ramo;
-    if (s.ramo === "Outro" && (!E.segmentoOutro || E.segmentoOutro === E._sugOutro)) { E.segmentoOutro = s.texto; E._sugOutro = s.texto; }
+    // ramo que não está na lista fixa vira o seu próprio cartão (ex.: "Agência de marketing"), já selecionado, sem passar por "Outro"
+    E.segmento = s.ramo === "Outro" ? s.texto : s.ramo; E._sugRamo = E.segmento;
   }
 }
 const PASSOS = [
@@ -1878,10 +1878,15 @@ const PASSOS = [
   { id: "segmento", g: 0, peso: 8, secao: "A sua empresa", tipo: "escolha", duas: true,
     titulo: () => `Em qual ramo ${nomeNeg()} atua?`,
     porque: () => {
-      const s = E._sugRamo && E.segmento === E._sugRamo ? ramoPeloNome(E.negocio) : null;
-      return s ? `Pelo nome, achamos que é ${s.ramo === "Outro" ? s.texto : s.ramo}. Se não for, é só escolher outro ramo.` : "Assim encontramos quem disputa os mesmos clientes que você.";
+      return E._sugRamo && E.segmento === E._sugRamo ? `Pelo nome, achamos que é ${E.segmento}. Se não for, é só escolher outro ramo.` : "Assim encontramos quem disputa os mesmos clientes que você.";
     },
-    ops: ["Barbearia", "Salão de beleza", "Estética", "Odontologia", "Veterinária", "Psicologia", "Restaurante", "Academia", "Outro"] },
+    ops: () => {
+      const fixos = ["Barbearia", "Salão de beleza", "Estética", "Odontologia", "Veterinária", "Psicologia", "Restaurante", "Academia", "Outro"];
+      const s = ramoPeloNome(E.negocio), extra = [];
+      if (s && s.ramo === "Outro") extra.push(s.texto);                                   // cartão do ramo sugerido pelo nome
+      if (E.segmento && !fixos.includes(E.segmento) && !extra.includes(E.segmento)) extra.push(E.segmento);   // e o que já estava escolhido
+      return [...extra, ...fixos];
+    } },
   { id: "segmentoOutro", g: 0, peso: 0, secao: "A sua empresa", tipo: "texto", cond: () => E.segmento === "Outro",
     titulo: () => "Qual é o seu segmento?",
     porque: "Escreva do jeito que o cliente procura no Google.",
@@ -2070,10 +2075,10 @@ function htmlPasso(p) {
 
   if (p.tipo === "escolha") {
     const atualV = p.resp ? E.respostas[p.id] : E[p.id];
-    h += `<div class="opcoes${p.duas ? " duas" : ""}" role="radiogroup" aria-labelledby="q-titulo" style="--d0:${dDepois}ms">` + p.ops.map((o, i) => {
+    h += `<div class="opcoes${p.duas ? " duas" : ""}" role="radiogroup" aria-labelledby="q-titulo" style="--d0:${dDepois}ms">` + (typeof p.ops === "function" ? p.ops() : p.ops).map((o, i) => {
       const [v, t] = Array.isArray(o) ? o : [o, o];
       const sel = atualV === v;
-      const nomeIc = (ICONE_OP[p.id] || {})[v];
+      const nomeIc = (ICONE_OP[p.id] || {})[v] || (p.id === "segmento" ? "estrela" : "");   // ramo sugerido pelo nome ganha estrela
       return `<button type="button" class="opcao${sel ? " sel" : ""}" role="radio" aria-checked="${sel}" data-v="${esc(v)}" style="--i:${i}">${nomeIc ? `<span class="oi">${icDuplo(nomeIc)}</span>` : ""}<span class="t">${esc(t)}</span><span class="k">${String.fromCharCode(65 + i)}</span><span class="chk">${ICONE_CHK}</span></button>`;
     }).join("") + `</div>`;
   }
