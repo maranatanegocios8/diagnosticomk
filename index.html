@@ -2080,7 +2080,7 @@ const PASSOS = [
   { id: "marco1", g: 0, tipo: "marco", icone: "pin",
     etq: "Etapa 1 de 4 concluída",
     titulo: () => `Já sabemos com quem ${nomeNeg()} disputa clientes.`,
-    porque: "Com o ramo e a cidade, já dá para buscar os concorrentes. Agora, a vitrine digital: 4 perguntas, começando pelo seu perfil no Google.",
+    porque: () => `Com o ramo e a cidade, já dá para buscar os concorrentes. Agora, a vitrine digital: ${perguntasDaEtapa(1)} perguntas, começando pelo seu perfil no Google.`,
     itens: () => [
       ["pin", `Concorrentes em ${E.cidade || "sua cidade"}`, `quem aparece na busca por "${(segAtual() || "seu ramo").toLowerCase()}"`],
       ["estrela", "Reputação dos concorrentes", "nota e número de avaliações de cada um no Google"],
@@ -2105,7 +2105,7 @@ const PASSOS = [
   { id: "marco2", g: 1, tipo: "marco", icone: "site",
     etq: "Etapa 2 de 4 concluída",
     titulo: () => "Vitrine digital registrada.",
-    porque: "Agora, 5 perguntas de um toque sobre como os clientes chegam e o momento da empresa. É o que transforma os dados em plano de ação.",
+    porque: () => `Agora, ${perguntasDaEtapa(2)} perguntas de um toque sobre como os clientes chegam e o momento da empresa. É o que transforma os dados em plano de ação.`,
     itens: () => [
       ["google", "Perfil no Google", E.maps_url ? "lido direto pelo link" : E.respostas.tem_google === "nao" ? "entra como oportunidade" : "vamos procurar pelo nome", E.respostas.tem_google === "nao"],
       ["instagram", E.instagram ? `Instagram @${E.instagram}` : "Instagram", E.instagram ? "10 pontos de análise" : "entra como oportunidade", !E.instagram, "ig"],
@@ -2313,11 +2313,12 @@ function faiscas() {
   const cores = ["#3DDC97", "#C9B8FF", "#A98BFF", "#FFFFFF"];
   return `<span class="faiscas">${Array.from({ length: 14 }, (_, i) => `<i style="--a:${i * (360 / 14)}deg;--d:${58 + (i % 3) * 14}px;--c:${cores[i % 4]}"></i>`).join("")}</span>`;
 }
+function perguntasDaEtapa(g) { return PASSOS.filter((q) => q.g === g && q.tipo !== "marco" && !q.cond).length; }
 function htmlMarco(p, tit) {
   const pct = precisao();
   const selo = `<div class="selo${p.trava ? " trava" : ""}"><svg viewBox="0 0 92 92"><circle class="r1" cx="46" cy="46" r="44" fill="none" stroke-width="1.2"/><circle class="r2" cx="46" cy="46" r="40" fill="none" stroke-width="3" stroke-linecap="round"/></svg>
     <span class="nucleo">${p.trava ? `<svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9.5" rx="2.2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>` : `<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>`}</span>${p.trava ? "" : faiscas()}</div>`;
-  let h = `${selo}<div class="etq-etapa">${esc(p.etq)}</div><h2 aria-label="${esc(tit)}">${palavras(tit)}</h2><p class="porque" style="--d:${250 + tit.split(" ").length * 36}ms">${esc(p.porque)}</p>`;
+  let h = `${selo}<div class="etq-etapa">${esc(p.etq)}</div><h2 aria-label="${esc(tit)}">${palavras(tit)}</h2><p class="porque" style="--d:${250 + tit.split(" ").length * 36}ms">${esc(typeof p.porque === "function" ? p.porque() : p.porque)}</p>`;
   if (p.itens) {
     h += `<ul class="desbloq vidro">${p.itens().map(([icn, t, sub, cinza, cls, tag], i) => `<li style="--i:${i}"><span class="ico sm ${cls || ""}">${ic(icn)}</span><span class="tx">${esc(t)}<small>${esc(sub)}</small></span><span class="tag${cinza ? " cinza" : ""}">${esc(tag || (cinza ? "anotado" : "liberado"))}</span></li>`).join("")}</ul>`;
   }
