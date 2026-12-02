@@ -1636,34 +1636,218 @@ function normalizarCidade(v) {
   return null;
 }
 /* sugere o ramo pelo nome da empresa (ex.: "Dra. Ana Psicóloga" → Psicologia, "Auto Peças Silva" → Outro: Autopeças). A pessoa sempre pode trocar. */
-const RAMOS_NOME = [
-  ["Barbearia", "", /\b(barbearia|barbershop|barber)\b/],
-  ["Odontologia", "", /\b(odonto\w*|dentist\w*|dental|ortodont\w*|implantodont\w*)\b/],
-  ["Psicologia", "", /\b(psicolog\w*|psicanalis\w*|psicoterap\w*|terapeuta|terapia)\b/],
-  ["Veterinária", "", /\b(veterinari\w*|vet)\b/],
-  ["Restaurante", "", /\b(restaurante|pizzaria|hamburgueria|churrascaria|lanchonete|cafeteria|bistro|sushi\w*|marmitaria|pastelaria|sorveteria|doceria)\b/],
-  ["Academia", "", /\b(academia|crossfit|pilates|muscula\w*)\b/],
-  ["Estética", "", /\b(estetica|esteticista|depila\w*|sobrancelha\w*|nail\w*|manicure|spa|harmoniza\w*|micropigmenta\w*|lash\w*)\b/],
-  ["Salão de beleza", "", /\b(salao|cabeleireir\w*|hair|beleza)\b/],
-  ["Outro", "Pet shop", /\b(pet ?shop|petshop|banho e tosa)\b/],
-  ["Outro", "Autopeças", /\b(auto ?pecas?|pecas automotivas)\b/],
-  ["Outro", "Oficina mecânica", /\b(mecanica|oficina|auto ?center|funilaria|auto ?eletrica)\b/],
-  ["Outro", "Advocacia", /\b(advocacia|advogad\w*|juridic\w*)\b/],
-  ["Outro", "Contabilidade", /\b(contabil\w*|contador\w*)\b/],
-  ["Outro", "Imobiliária", /\b(imobiliaria|imoveis)\b/],
-  ["Outro", "Farmácia", /\b(farmacia|drogaria)\b/],
-  ["Outro", "Padaria", /\b(padaria|panificadora|confeitaria)\b/],
-  ["Outro", "Fisioterapia", /\b(fisioterap\w*)\b/],
-  ["Outro", "Clínica médica", /\b(medic\w*|dermatolog\w*|ortoped\w*|pediatr\w*|cardiolog\w*|ginecolog\w*)\b/],
-  ["Outro", "Escola ou curso", /\b(escola|colegio|curso|cursos|idiomas)\b/],
-  ["Outro", "Ótica", /\b(otica|oculos)\b/],
-  ["Outro", "Arquitetura e engenharia", /\b(construtora|engenharia|arquitetura)\b/],
-  ["Outro", "Loja de roupas", /\b(boutique|moda|modas|confeccao|roupas)\b/],
-  ["Outro", "Supermercado", /\b(mercado|supermercado|mercearia|hortifruti|acougue)\b/],
-  ["Outro", "Hotel ou pousada", /\b(hotel|pousada)\b/],
-  ["Outro", "Agência de marketing", /\b(marketing|agencia|publicidade|propaganda)\b/],
-];
+const RAMOS_NOME_TXT = `
+Outro|Estética automotiva|estetica automotiva|detailing|polimento automotivo|martelinho de ouro|lava jato|lavajato|lava rapido|cristalizacao
+Outro|Pet shop|pet shop|petshop|banho e tosa|pet|racoes
+Barbearia||barbearia*|barbershop|barber|barbeiro*
+Odontologia||odonto*|dentist*|dental|ortodont*|implantodont*|sorriso*|dentes
+Psicologia||psicolog*|psicanalis*|psicoterap*|terapeuta*|terapia*|psi
+Veterinária||veterinari*|vet|clinica vet
+Restaurante||restaurante*|pizzaria*|hamburgueria*|churrascaria*|lanchonete*|cafeteria*|bistro|sushi*|marmitaria*|pastelaria*|sorveteria*|doceria*|cantina|trattoria|japones|temakeria|acaiteria|acai|creperia|rotisseria|self service|food truck|espetaria|espetinho*|gastro*|cozinha|comida*|grill|burger|pizza*|lanches|cafe
+Academia||academia*|crossfit|pilates|muscula*|fitness|treino*|personal trainer|studio fit|funcional
+Estética||estetica*|esteticista|depila*|sobrancelha*|nail*|manicure|spa|harmoniza*|micropigmenta*|lash*|bronzeamento|laser|cilios
+Salão de beleza||salao|saloes|cabeleireir*|hair|beleza|studio de beleza|cabelo*|maquiagem|maquiador*|unhas|make|visagismo|coiffeur
+Outro|Oficina mecânica|mecanica*|oficina*|auto center|autocenter|funilaria|auto eletrica|autoeletrica|retifica|alinhamento|suspensao|freios|injecao eletronica|borracharia|auto mecanica
+Outro|Autopeças|autopecas|auto pecas|autopeca|auto peca|pecas automotivas|pecas para auto*|pecas e acessorios
+Outro|Troca de óleo|troca de oleo|lubrificantes|lubrificacao
+Outro|Pneus|pneus|pneumaticos|rodas e pneus
+Outro|Acessórios automotivos|insulfilm|parabrisa|para brisa|som automotivo|acessorios automotivos|multimidia automotiva|vidros automotivos
+Outro|Moto peças e oficina|motopecas|moto pecas|oficina de motos|motocicletas|motos
+Outro|Bicicletaria|bicicletaria|bike*|bicicletas|ciclismo
+Outro|Revenda de veículos|concessionaria*|veiculos|automoveis|seminovos|multimarcas|revenda de carros|carros usados
+Outro|Locadora de veículos|locadora de veiculos|aluguel de carros|rent a car|locadora de carros
+Outro|Autoescola|autoescola|auto escola|cfc|habilitacao
+Outro|Guincho|guincho*|reboque*
+Outro|Posto de combustível|posto|combustiveis|auto posto|posto de gasolina
+Outro|Estacionamento|estacionamento*|garagem|valet
+Outro|Transporte de passageiros|taxi|transfer|van escolar|transporte escolar|transporte de passageiros|fretamento|motorista
+Outro|Transportadora|transportadora*|transportes|fretes|mudancas|carretos|logistica|motoboy|entregas|express
+Outro|Aluguel de caçambas|cacamba*|entulho|remocao de entulho
+Outro|Reciclagem e ferro-velho|reciclagem|sucata|ferro velho|desmanche|reciclaveis
+Outro|Advocacia|advocacia|advogad*|juridic*|escritorio de direito|direito
+Outro|Contabilidade|contabil*|contador*|escritorio contabil
+Outro|Imobiliária|imobiliaria*|imoveis|corretor de imoveis|incorporadora|loteamento*|corretora de imoveis
+Outro|Cartório e despachante|cartorio*|tabelionato|despachante*|documentos
+Outro|Seguros|seguros|corretora de seguros|seguradora|consorcio*|previdencia|protecao veicular
+Outro|Plano de saúde|plano de saude|planos de saude|operadora de saude|convenio medico
+Outro|Financeira e crédito|financeira|credito|emprestimo*|consignado|cooperativa|fintech|investimentos|financas|cambio
+Outro|Segurança do trabalho|seguranca do trabalho|medicina do trabalho|extintores|brigada de incendio|epi|epis
+Outro|Consultoria|consultoria*|assessoria*|gestao|recursos humanos|rh|recrutamento|coaching|coach|mentoria|palestras|palestrante|lideranca
+Outro|Fisioterapia|fisioterap*|fisio|reabilitacao|rpg|quiropraxia|osteopatia
+Outro|Nutrição|nutricao|nutricionista*|nutri
+Outro|Clínica de emagrecimento|emagrecimento|obesidade|bariatrica
+Outro|Fonoaudiologia|fono|fonoaudiolog*
+Outro|Psiquiatria|psiquiatr*
+Outro|Cirurgia plástica|cirurgia plastica|cirurgiao plastico|plastica
+Outro|Clínica de imagem e laboratório|radiologia|ultrassom|tomografia|ressonancia|laboratorio*|exames|analises clinicas
+Outro|Clínica médica|medic*|dermatolog*|ortoped*|pediatr*|cardiolog*|ginecolog*|oftalmolog*|urolog*|neurolog*|endocrin*|otorrino*|clinica medica|clinica geral|saude|hospital|pronto socorro|clinica popular
+Outro|Podologia|podologia|podologo*|pe diabetico
+Outro|Massoterapia|massagem|massoterapia|massagista|shiatsu|drenagem|relaxamento
+Outro|Acupuntura e terapias integrativas|acupuntura|medicina chinesa|terapias alternativas|terapias integrativas|reiki|holistic*|esoterico|astrologia|tarot|mistico|aromaterapia
+Outro|Casa de repouso e cuidadores|home care|cuidadores|cuidador de idosos|clinica geriatrica|casa de repouso|asilo|lar de idosos|geriatria
+Outro|Clínica de recuperação|comunidade terapeutica|clinica de recuperacao|dependencia quimica
+Outro|Ótica|otica*|oculos|lentes|optica
+Outro|Tatuagem|tatuagem|tattoo|tatuador*|piercing
+Outro|Farmácia|farmacia*|drogaria*|manipulacao
+Outro|Suplementos|suplementos|nutricao esportiva|vitaminas|produtos naturais|loja natural|naturais
+Outro|Cosméticos e perfumaria|cosmeticos|perfumaria|perfumes|dermocosmeticos|produtos de beleza|distribuidora de cosmeticos
+Outro|Adestramento e hotel pet|adestrad*|hotelzinho|creche canina|hotel pet|hotel para caes
+Outro|Pesca e aquarismo|pesca|aquarismo|aquario*
+Outro|Agropecuária|agropecuaria*|agro|fazenda|sitio|rural|sementes|insumos|defensivos|maquinas agricolas|agricola|pecuaria|graos
+Outro|Escola infantil|creche|bercario|educacao infantil|escola infantil|maternal|escolinha
+Outro|Escola de música|escola de musica|aulas de musica|violao|conservatorio|musica
+Outro|Escola de dança|danca|ballet|studio de danca
+Outro|Artes marciais|jiu jitsu|jiujitsu|muay thai|karate|judo|taekwondo|boxe|lutas|artes marciais|capoeira
+Outro|Natação|natacao|hidroginastica
+Outro|Yoga e meditação|yoga|meditacao
+Outro|Esportes e arenas|futebol|quadra*|society|tenis|beach tennis|arena|padel|esportes|escolinha de futebol
+Outro|Aulas particulares|cursinho|reforco escolar|aulas particulares|professor particular|explicador
+Outro|Faculdade|faculdade*|universidade|centro universitario|pos graduacao|mba|graduacao
+Outro|Cursos profissionalizantes|profissionalizante*|cursos tecnicos|tecnico em|capacitacao|qualificacao|cursos livres
+Outro|Escola ou curso|escola*|colegio|curso|cursos|idiomas|ingles|espanhol|treinamentos|educacao|ensino|instituto de ensino
+Outro|Fotografia e vídeo|foto|fotografia|fotografo*|ensaio*|studio fotografico|filmagem|video|filmes|audiovisual|drone
+Outro|Som e iluminação para eventos|sonorizacao|iluminacao|dj|palco|som e luz
+Outro|Eventos e festas|eventos|buffet|buffet infantil|festas|decoracao de festas|cerimonial|casamentos|assessoria de eventos|espaco de eventos|salao de festas|aluguel de brinquedos|brinquedoteca|baloes
+Outro|Salgados e festas|salgados|salgadinhos|coxinha|doces e salgados|quentinhas|congelados|massas|emporio de massas
+Outro|Padaria|padaria*|panificadora|confeitaria*|bolos|doces|cake|brigadeiro|chocolate*|chocolateria
+Outro|Açougue|acougue|casa de carnes|frigorifico
+Outro|Hortifruti|hortifruti|sacolao|quitanda|feira
+Outro|Adega e bebidas|adega|bebidas|distribuidora de bebidas|cervejaria|chopp|chopperia|cerveja artesanal|vinhos|vinicola|emporio de bebidas
+Outro|Bar|bar|boteco|pub|petiscaria|choperia
+Outro|Casa noturna|balada|casa noturna|casa de shows|night club|club
+Outro|Supermercado|mercado|supermercado*|mercearia|emporio|atacado|atacadista|minimercado
+Outro|Loja de conveniência|conveniencia|tabacaria|charutaria
+Outro|Hotel ou pousada|hotel|pousada|hospedagem|hostel|resort|chale*
+Outro|Agência de viagens|turismo|agencia de viagens|viagens|passagens|excursoes|cruzeiros|operadora de turismo
+Outro|Espaço de lazer|clube|recreacao|parque|parque aquatico|camping|chacara|espaco de lazer
+Outro|Teatro e cinema|cinema|teatro|espetaculo|circo
+Outro|Loja de roupas|boutique|moda|modas|confeccao|roupas|vestuario|lingerie|jeans|brecho|outlet|moda feminina|moda masculina
+Outro|Loja de calçados|calcados|sapat*|sandalias
+Outro|Loja infantil|brinquedos|infantil|kids|baby|bebe|enxoval
+Outro|Costura e ateliê|costura|costureira|atelie|ajustes|alfaiataria|uniformes
+Outro|Personalizados e brindes|sublimacao|personalizad*|brindes|camisetas|estamparia|serigrafia|bordado*
+Outro|Joalheria|joalheria*|joias|semijoias|relojoaria|bijuteria
+Outro|Papelaria e livraria|papelaria|livraria|sebo
+Outro|Presentes e artesanato|artesanato|presentes|cestas|lembrancinhas|variedades|utilidades|armarinho|bazar
+Outro|Floricultura|floricultura|flores|floral|plantas|viveiro
+Outro|Jardinagem e paisagismo|jardinagem|paisagismo|jardim|garden
+Outro|Móveis e decoração|moveis|movelaria|sofas|colchoes|estofados|decoracao|casa e decoracao|cama mesa e banho|tapecaria|cortinas|persianas|tapetes|lustres
+Outro|Marcenaria|marcenaria|moveis planejados|moveis sob medida|carpintaria
+Outro|Material de construção|material de construcao|materiais de construcao|ferragens|ferragista|madeireira|tintas|casa de construcao|cimento|deposito de construcao
+Outro|Vidraçaria|vidracaria|vidros|espelhos|box de vidro
+Outro|Marmoraria|marmoraria|granito|marmore
+Outro|Serralheria|serralheria|metalurgica|solda
+Outro|Gesso e drywall|gesso|drywall|forro
+Outro|Pisos e revestimentos|piso*|revestimento*|azulejo*|porcelanato|ceramica*
+Outro|Construtora|construtora*|construcao|obras|reformas|reforma|pedreiro|empreiteira|engenharia civil
+Outro|Arquitetura e engenharia|arquitetura|arquitet*|engenharia|engenheir*|projetos|interiores|design de interiores|topografia
+Outro|Energia solar|energia solar|solar|fotovoltaic*|paineis solares
+Outro|Elétrica|eletrica*|eletricista*|instalacoes eletricas
+Outro|Encanador e hidráulica|encanador*|hidraulica|desentupidora|desentupimento|vazamentos
+Outro|Ar-condicionado|ar condicionado|refrigeracao|climatizacao
+Outro|Dedetização|dedetizacao|dedetizadora|controle de pragas|pragas
+Outro|Lavanderia|lavanderia*|lavagem a seco|tinturaria
+Outro|Limpeza|limpeza|limpadora|higienizacao|diarista|faxina|conservacao|zeladoria
+Outro|Segurança e monitoramento|seguranca|alarmes|cameras|monitoramento|cftv|vigilancia|portaria|portao eletronico
+Outro|Chaveiro|chaveiro*|chaves
+Outro|Assistência técnica|assistencia tecnica|conserto*|assistencia de celular|manutencao de computadores|eletrodomesticos
+Outro|Loja de celulares|celulares|smartphones|acessorios para celular|telefonia
+Outro|Games e eletrônicos|games|jogos|videogames|gamer|lan house|esports|eletronicos
+Outro|Provedor de internet|provedor|internet|fibra optica|telecom|telecomunicacoes|wifi
+Outro|Toner e suprimentos|toner|cartucho*|suprimentos de informatica|recarga
+Outro|Informática|informatica|computadores|notebook|suporte tecnico
+Outro|Tecnologia e software|tecnologia|software|sistemas|desenvolvimento|aplicativos|sites|hospedagem de sites|cloud|automacao|ti
+Outro|Gráfica|grafica*|impressao|impressoes|comunicacao visual|adesivos|banners|placas|letreiros|cartoes
+Outro|Embalagens|embalagens|descartaveis|sacolas|caixas
+Outro|Locação de equipamentos|locacao|aluguel de equipamentos|locadora|aluguel de ferramentas|andaimes
+Outro|Indústria|industria*|fabrica|fabricacao|usinagem|ferramentaria|plasticos|metais|industrial|equipamentos|maquinas|tornearia
+Outro|Distribuidora|distribuidora*|distribuicao|importadora|exportadora|importacao|representacoes|representante comercial
+Outro|Loja virtual|ecommerce|e commerce|loja virtual|loja online|marketplace|dropshipping
+Outro|Funerária|funeraria*|velorio|cemiterio|planos funerarios
+Outro|Gás e água|distribuidora de gas|agua mineral|galoes|gas
+Outro|Igreja e organização social|igreja|ministerio|templo|ong|instituto|associacao|fundacao
+Outro|Loteria|loterica|loterias|bolao
+Outro|Cafeteria e doceria|cafeteria|cafe colonial|cafe e cia|empadas|tapiocaria|tapioca
+Outro|Hamburgueria artesanal|burger house|smash|hot dog|cachorro quente|dogueria
+Outro|Comida saudável|saudavel|fit food|vegano|vegetariano|natural food|salada*|marmita fit
+Outro|Clínica de olhos|oftalmologia|clinica de olhos|catarata|retina
+Outro|Clínica de fertilidade|fertilidade|reproducao humana|fertilizacao
+Outro|Clínica de vacinas|vacinas|vacinacao|imunizacao
+Outro|Clínica de dermatologia estética|dermato|dermatologista*
+Outro|Estúdio de pilates|studio de pilates|estudio de pilates
+Outro|Personal trainer|treinador|coach esportivo|consultoria esportiva
+Outro|Nutrição esportiva|nutricao esportiva|nutrologia|nutrologo*
+Outro|Terapia infantil|terapia infantil|psicopedagogia|psicopedagog*|neuropsicolog*|autismo
+Outro|Clínica de ortodontia|aparelho ortodontico|invisalign|alinhadores|clareamento dental|protese dentaria|protese
+Outro|Dentista infantil|odontopediatria|odontopediatra*
+Outro|Laboratório de prótese|laboratorio de protese|protético*|protetico*
+Outro|Cursos de idiomas|ingles|english|idioma|wizard|fisk|cultura inglesa|teacher
+Outro|Preparatório para concursos|concursos|concurseiro*|enem|vestibular|preparatorio
+Outro|Escola de informática|curso de informatica|curso de programacao|programacao|coding|robotica
+Outro|Escola de beleza|curso de maquiagem|curso de cabeleireiro|curso de estetica|curso de unhas|curso de sobrancelha|escola de beleza
+Outro|Escola de culinária|culinaria|gastronomia|cozinha experimental|aulas de culinaria|escola de cozinha
+Outro|Escola de teatro e artes|artes|teatro infantil|artes cenicas|pintura|desenho|artistas
+Outro|Escola de esportes|escola de esportes|futsal|volei|basquete|handebol|atletismo|ginastica
+Outro|Ginástica e dança|ginastica ritmica|zumba|fit dance|danca do ventre|sertanejo
+Outro|Depilação a laser|depilacao a laser|laser hair|luz pulsada
+Outro|Design de sobrancelhas e cílios|design de sobrancelhas|extensao de cilios|lash designer|brow
+Outro|Clínica de estética corporal|estetica corporal|criolipolise|modelagem corporal
+Outro|Barbearia e salão masculino|salao masculino|barber shop|cortes masculinos
+Outro|Mega hair e perucas|mega hair|perucas|aplique|alongamento capilar
+Outro|Studio de maquiagem|studio de maquiagem|makeup|make up|makeup artist
+Outro|Esmalteria|esmalteria|alongamento de unhas|nail designer|nail art|studio de unhas
+Outro|Tricologia e capilar|tricologia|capilar|transplante capilar|calvicie
+Outro|Spa e day spa|day spa|spa urbano|bem estar|wellness
+Outro|Loja de suplementos e fitness|loja de suplementos|suplementos alimentares|whey|nutrition store
+Outro|Loja de bike e patinetes|patinete*|skate|skateboard|surf|surf shop
+Outro|Loja de pesca e camping|camping|pesca esportiva|barracas|trilhas
+Outro|Loja de artigos esportivos|artigos esportivos|material esportivo
+Outro|Loja de instrumentos musicais|instrumentos musicais|guitarra|violino|luthier
+Outro|Loja de ferramentas|ferramentas|loja de ferramentas|parafusos|fixadores
+Outro|Loja de tintas|loja de tintas|tintas|cor e tinta|pintura residencial|pintor*
+Outro|Casa de ração e acessórios pet|casa de racao|racao e acessorios|agro pet|pet food
+Outro|Banho e tosa móvel|tosa|tosador*|banho animal|pet movel|pet delivery
+Outro|Clínica veterinária 24h|veterinario 24h|pronto atendimento veterinario|hospital veterinario|hospital vet
+Outro|Centro automotivo|centro automotivo|auto servico|autoservice|mecanico|mecanicos|mecanico a domicilio
+Outro|Auto elétrica e baterias|baterias|auto eletrica e baterias|baterista|bateria automotiva
+Outro|Vidros e parabrisas|parabrisas|vidros e espelhos|troca de vidros
+Outro|Funilaria e pintura|funilaria e pintura|pintura automotiva|lanternagem|reparo de colisao
+Outro|Locação de máquinas|locacao de maquinas|aluguel de maquinas|retroescavadeira|guindaste|munck|empilhadeira*
+Outro|Terraplenagem|terraplenagem|terraplanagem|escavacao|pavimentacao|asfalto|drenagem pluvial
+Outro|Piscinas|piscina*|manutencao de piscina|tratamento de piscina|construcao de piscinas
+Outro|Reformas e acabamentos|acabamentos|reformas residenciais|pintura e reforma|manutencao predial
+Outro|Impermeabilização|impermeabilizacao|impermeabilizante*|infiltracao|telhados|calhas|rufos
+Outro|Toldos e coberturas|toldos|cobertura|coberturas|policarbonato|pergolados
+Outro|Portões e automação|portoes|portao|automatizacao de portoes|motor de portao|cerca eletrica
+Outro|Cercas e alambrados|cercas|alambrados|grades|gradil
+Outro|Poços e hidrogeologia|pocos artesianos|artesiano|perfuracao de pocos|bombas
+Outro|Elevadores|elevadores|plataforma elevatoria|manutencao de elevadores
+Outro|Mudanças e guarda-móveis|guarda moveis|self storage|armazenagem|depositos
+Outro|Despachante de veículos|despachante de veiculos|transferencia de veiculos|licenciamento|ipva|vistoria
+Outro|Consultoria ambiental|ambiental|meio ambiente|licenciamento ambiental|geologia|saneamento
+Outro|Perícia e avaliação|pericia|avaliacao de imoveis|laudos|perito*|avaliador*
+Outro|Administradora de condomínios|condominio*|administradora de condominios|sindico*|administracao predial
+Outro|Corretora de consórcio|consorcio de imoveis|consorcio de veiculos|consorciado
+Outro|Planejamento financeiro|planejamento financeiro|educacao financeira|assessor de investimentos|wealth|planejador financeiro
+Outro|Cobrança e crédito|cobranca|recuperacao de credito|negativacao|serasa|limpa nome
+Outro|Escritório de arquitetura|escritorio de arquitetura|studio de arquitetura|arquitetos associados
+Outro|Design gráfico|design grafico|identidade visual|logotipo|logomarca|branding visual
+Outro|Produtora de vídeo|produtora de video|producao audiovisual|videomaker|producao de conteudo|criador de conteudo|influencer*
+Outro|Rádio e TV|radio|televisao|jornal|revista|portal de noticias|noticias
+Outro|Assessoria de imprensa|assessoria de imprensa|relacoes publicas|comunicacao corporativa
+Outro|Tradução e idiomas|traducao|tradutor*|interprete|juramentada
+Outro|Cursos online|cursos online|educacao a distancia|plataforma de cursos|infoproduto*
+Outro|Associação e sindicato|sindicato|associacao comercial|cooperativa agricola|federacao|conselho
+Outro|Política e gabinete|vereador*|deputado*|prefeito*|candidato*|gabinete|mandato
+Outro|Agência de marketing|marketing|agencia*|publicidade|propaganda|midia|social media|trafego|branding|comunicacao|assessoria de imprensa|design|designer|criacao|studio criativo|digital
+`;
+/* cada linha: ramo fixo (ou Outro) | texto do segmento | palavras do nome (sem acento; * = qualquer final). A ordem é a prioridade. */
+let RAMOS_NOME = null;
 function ramoPeloNome(nome) {
+  if (!RAMOS_NOME) RAMOS_NOME = RAMOS_NOME_TXT.split("\n").filter(Boolean).map((l) => {
+    const [ramo, texto, ...kw] = l.split("|");
+    return [ramo, texto, new RegExp("\\b(" + kw.map((k) => semAcento(k).trim().replace(/\*$/, "\\w*")).join("|") + ")\\b")];
+  });
   const t = semAcento(String(nome || "")).replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
   if (!t) return null;
   const r = RAMOS_NOME.find(([, , re]) => re.test(t));
