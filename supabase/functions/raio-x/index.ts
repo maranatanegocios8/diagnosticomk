@@ -69,7 +69,7 @@ function cors(req: Request) {
   return {
     "Access-Control-Allow-Origin": permitido,
     "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-    "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+    "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-chave-interna",
     "Vary": "Origin",
   };
 }
@@ -110,6 +110,11 @@ Deno.serve(async (req) => {
     }
     if (ehApify) return await avancar(req, u);
     const ipReq = ipDe(req) || "sem-ip";
+    if (req.method === "GET" && u.searchParams.has("interno")) {
+      // chave errada também conta como tentativa: 10 por minuto por conexão, para ninguém ficar chutando a chave
+      if (estourou(`int:${ipReq}`, 10, 60_000)) return muitas(req, "Muitas tentativas. Aguarde um minuto.");
+      return await consultarInterno(req, u);
+    }
     if (req.method === "GET" && estourou(`le:${ipReq}`, LIMITE_LEITURAS_MIN, 60_000)) return muitas(req, "Muitas consultas seguidas. Aguarde um minuto.");
     if (req.method === "POST" && estourou(`ini:${ipReq}`, LIMITE_INICIOS_MIN, 60_000)) return muitas(req, "Muitas tentativas seguidas. Aguarde um minuto e tente de novo.");
     if (req.method === "POST") return await iniciar(req);
@@ -369,6 +374,38 @@ async function avancar(req: Request, u: URL) {
   return json(req, { ok: true });
 }
 
+// ---------------- GET ?interno: plano de ação completo, só para a equipe ----------------
+// Pede o ID do diagnóstico e a chave da equipe (secret INTERNO_CHAVE), enviada no cabeçalho x-chave-interna.
+// Recalcula a auditoria a partir dos dados salvos: funciona também para diagnósticos feitos antes desta consulta existir.
+const INTERNO_CHAVE = env("INTERNO_CHAVE");
+async function iguais(a: string, b: string) {
+  const enc = new TextEncoder();
+  const [ha, hb] = await Promise.all([crypto.subtle.digest("SHA-256", enc.encode(a)), crypto.subtle.digest("SHA-256", enc.encode(b))]);
+  const x = new Uint8Array(ha), y = new Uint8Array(hb);
+  let d = 0; for (let i = 0; i < x.length; i++) d |= x[i] ^ y[i];
+  return d === 0;
+}
+async function consultarInterno(req: Request, u: URL) {
+  const naoAchou = () => json(req, { erro: "Não encontrado." }, 404);
+  if (!INTERNO_CHAVE || INTERNO_CHAVE.length < 16) return naoAchou();                      // sem chave configurada, a consulta não existe
+  if (!(await iguais(req.headers.get("x-chave-interna") || "", INTERNO_CHAVE))) return json(req, { erro: "Chave inválida." }, 401);
+  const id = (u.searchParams.get("interno") || "").trim();
+  if (!UUID.test(id)) return json(req, { erro: "ID inválido." }, 400);
+  const { data: row } = await db.from(TABELA).select("*").eq("id", id).maybeSingle();
+  if (!row) return naoAchou();
+  if (row.status !== "done" || !row.dados) return json(req, { erro: "Este diagnóstico ainda não terminou." }, 409);
+  const a = auditar(row.dados, row.respostas || {}, { negocio: row.negocio, segmento: row.segmento, cidade: row.cidade });
+  const r = json(req, {
+    id: row.id, codigo: String(row.id).slice(0, 8).toUpperCase(), criado_em: row.created_at,
+    lead: { nome: row.nome, whatsapp: row.whatsapp, email: row.email },
+    empresa: { negocio: row.negocio, segmento: row.segmento, cidade: row.cidade, instagram: row.instagram, tiktok: row.tiktok, site: row.site },
+    nota: a.nota, rotulo: a.rotulo, veredito: a.veredito, resumo: a.resumo, etica: a.etica,
+    plano_interno: a.plano_interno, link_relatorio: linkDe(row),
+  });
+  for (const [k, v] of Object.entries({ "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex, nofollow", "Referrer-Policy": "no-referrer" })) r.headers.set(k, v);
+  return r;
+}
+
 // ---------------- GET ?stats: prova social ----------------
 
 let cacheStats: { t: number; n: number } | null = null; // a capa de todo visitante pede isso: 1 consulta ao banco por minuto basta
@@ -500,7 +537,8 @@ async function montar(row: any, runs: Record<string, RunRef>) {
       : normalizarSite(st.itens, rs);
 
     const ctx = { negocio: row.negocio, segmento: row.segmento, cidade: row.cidade };
-    const a = auditar(dados, row.respostas || {}, ctx);
+    // o plano interno (passo a passo) NÃO entra no resultado: o resultado é o que o lead vê. A equipe o recalcula pela consulta interna.
+    const { plano_interno: _interno, ...a } = auditar(dados, row.respostas || {}, ctx);
     const codigo = String(row.id).slice(0, 8).toUpperCase();
     const handle = dados.instagram?.encontrado ? `@${dados.instagram.username}` : row.negocio;
 

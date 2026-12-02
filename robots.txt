@@ -36,6 +36,7 @@ Allow: /llms.txt
 Disallow: /*?r=
 Disallow: /*&r=
 Disallow: /exemplo-
+Disallow: /interno
 
 # --- todos os outros ---
 User-agent: *
@@ -43,5 +44,6 @@ Allow: /
 Disallow: /*?r=
 Disallow: /*&r=
 Disallow: /exemplo-
+Disallow: /interno
 
 Sitemap: https://diagnostico.maranatamarketing.com/sitemap.xml

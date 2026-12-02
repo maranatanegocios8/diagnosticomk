@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<meta name="referrer" content="no-referrer">
+<title>Plano interno · Diagnóstico MK</title>
+<link rel="icon" type="image/png" sizes="48x48" href="favicon.png">
+<!-- USO INTERNO DA MARANATA. Não linkar em nenhuma página pública.
+     Abre o plano de ação completo (passo a passo de cada área) de um diagnóstico, a partir do ID e da chave da equipe. -->
+<style>
+:root{--tinta:#17132B;--t2:#55516B;--t3:#8A86A0;--linha:#E4E1EE;--fundo:#F4F2FA;--roxo:#6D3AED;--roxo-bg:#F3EFFF;--bom:#16A34A;--razoavel:#CA8A04;--atencao:#EA580C;--ruim:#DC2626;--cinza:#9CA3AF}
+*{box-sizing:border-box}
+body{margin:0;background:var(--fundo);color:var(--tinta);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:880px;margin:0 auto;padding:24px 16px 60px}
+h1{font-size:22px;margin:0 0 4px}
+h2{font-size:17px;margin:28px 0 10px}
+.sub{color:var(--t2);margin:0 0 18px}
+.caixa{background:#fff;border:1px solid var(--linha);border-radius:14px;padding:16px}
+form.caixa{display:grid;gap:10px}
+label{font-size:13px;color:var(--t2);display:grid;gap:4px}
+input{font:inherit;padding:10px 12px;border:1px solid var(--linha);border-radius:10px;width:100%}
+.linha{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+button{font:600 14px system-ui,sans-serif;border:0;border-radius:999px;padding:10px 18px;cursor:pointer;background:var(--roxo);color:#fff}
+button.fio{background:#fff;color:var(--roxo);border:1px solid #D9D2F3}
+.lembrar{display:flex;gap:6px;align-items:center;font-size:13px;color:var(--t2)}
+.lembrar input{width:auto}
+#msg{color:var(--ruim);font-size:14px;min-height:1em}
+.aviso{background:#FFF7E6;border:1px solid #F5D9A8;color:#7A5200;border-radius:12px;padding:10px 14px;font-size:13.5px;margin-bottom:14px}
+.topo{display:grid;grid-template-columns:auto 1fr;gap:16px;align-items:center}
+.nota{width:84px;height:84px;border-radius:50%;border:7px solid var(--cor,#999);display:grid;place-items:center;font:800 26px system-ui,sans-serif}
+.meta{color:var(--t2);font-size:13.5px}
+.meta b{color:var(--tinta)}
+table{width:100%;border-collapse:collapse;background:#fff;border:1px solid var(--linha);border-radius:14px;overflow:hidden}
+th,td{text-align:left;vertical-align:top;padding:10px 12px;border-bottom:1px solid var(--linha);font-size:14px}
+th{background:#FAF9FD;font-size:12px;color:var(--t2);text-transform:uppercase;letter-spacing:.04em}
+.pill{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--roxo-bg);color:var(--roxo);white-space:nowrap}
+.pill.alta{background:#FDECEC;color:var(--ruim)}
+.area{background:#fff;border:1px solid var(--linha);border-radius:14px;padding:14px 16px;margin-bottom:10px;break-inside:avoid}
+.area h3{margin:0 0 6px;font-size:15.5px;display:flex;justify-content:space-between;gap:10px}
+.area .n{font-weight:800}
+.area p{margin:6px 0 0}
+.area .rot{font-size:12px;color:var(--t3);text-transform:uppercase;letter-spacing:.05em;margin-top:8px}
+.area .fazer{background:var(--roxo-bg);border-radius:10px;padding:10px 12px;margin-top:8px}
+.etica{background:#EEF6FF;border:1px solid #C9DDF7;border-radius:12px;padding:10px 14px;font-size:13.5px;margin-top:12px}
+@media print{form,.acoes-top,.aviso{display:none!important}body{background:#fff}main{padding:0}.area,table{border-color:#ddd}}
+</style>
+</head>
+<body>
+<main>
+  <h1>Plano de ação completo</h1>
+  <p class="sub">Uso interno da Maranata. Cole o ID que o cliente mandou no WhatsApp.</p>
+
+  <form class="caixa" id="f" autocomplete="off">
+    <label>ID do diagnóstico<input id="id" placeholder="d9288b91-98e2-40ff-a21b-b72f5f5ced7c" spellcheck="false"></label>
+    <label>Chave da equipe<input id="chave" type="password" spellcheck="false"></label>
+    <div class="linha">
+      <button type="submit">Abrir plano</button>
+      <span class="lembrar"><input type="checkbox" id="lembrar"><label for="lembrar" style="display:inline">Lembrar a chave nesta aba</label></span>
+    </div>
+    <div id="msg" role="alert"></div>
+  </form>
+
+  <div id="saida"></div>
+</main>
+<script>
+const API_URL = "https://bbsxehjrfoxbfvhtlvbo.supabase.co/functions/v1/raio-x";
+const COR = { "Bom": "#16A34A", "Razoável": "#CA8A04", "Atenção": "#EA580C", "Ruim": "#DC2626", "Não analisado": "#9CA3AF" };
+const GRUPO = { google: "Google", instagram: "Instagram", site: "Site e conexão entre os canais", tiktok: "TikTok", atendimento: "Atendimento" };
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const nota = (n) => (n === null || n === undefined ? "–" : Number(n).toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 }));
+
+// a chave fica só nesta aba (sessionStorage), e só se a pessoa pedir
+try { const k = sessionStorage.getItem("mk_chave"); if (k) { $("#chave").value = k; $("#lembrar").checked = true; } } catch {}
+const idUrl = new URLSearchParams(location.search).get("id"); if (idUrl) $("#id").value = idUrl;
+
+$("#f").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const id = ($("#id").value.match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i) || [])[0];
+  const chave = $("#chave").value.trim();
+  $("#msg").textContent = "";
+  if (!id) return ($("#msg").textContent = "Cole o ID completo do diagnóstico.");
+  if (!chave) return ($("#msg").textContent = "Informe a chave da equipe.");
+  try { if ($("#lembrar").checked) sessionStorage.setItem("mk_chave", chave); else sessionStorage.removeItem("mk_chave"); } catch {}
+  $("#saida").innerHTML = '<p class="sub">Carregando…</p>';
+  try {
+    const r = await fetch(`${API_URL}?interno=${encodeURIComponent(id)}`, { headers: { "x-chave-interna": chave }, cache: "no-store" });
+    const j = await r.json();
+    if (!r.ok) { $("#saida").innerHTML = ""; $("#msg").textContent = j.erro || "Não foi possível abrir."; return; }
+    desenhar(j);
+  } catch { $("#saida").innerHTML = ""; $("#msg").textContent = "Falha de conexão. Tente de novo."; }
+});
+
+function desenhar(j) {
+  const p = j.plano_interno || { areas: [], acoes: [] };
+  const e = j.empresa || {}, l = j.lead || {};
+  const data = j.criado_em ? new Date(j.criado_em).toLocaleString("pt-BR") : "";
+  let h = `<div class="aviso">Documento interno. Não envie ao lead sem combinar: o passo a passo é o que se mostra na reunião ou o que a equipe executa.</div>
+  <div class="linha acoes-top" style="margin-bottom:12px"><button type="button" onclick="window.print()">Imprimir / salvar PDF</button>${j.link_relatorio ? `<button type="button" class="fio" onclick="navigator.clipboard.writeText('${esc(j.link_relatorio)}').then(()=>this.textContent='Link copiado')">Copiar link do relatório do cliente</button>` : ""}</div>
+  <div class="caixa topo">
+    <div class="nota" style="--cor:${COR[j.rotulo] || "#999"}">${nota(j.nota)}</div>
+    <div>
+      <h1 style="margin:0">${esc(e.negocio)}</h1>
+      <div class="meta">${esc(e.segmento)} · ${esc(e.cidade)} · código <b>${esc(j.codigo)}</b> · ${esc(data)}</div>
+      <div class="meta">Lead: <b>${esc(l.nome)}</b> · WhatsApp ${esc(l.whatsapp)} · ${esc(l.email)}</div>
+      <div class="meta">${[e.instagram && "Instagram @" + e.instagram, e.tiktok && "TikTok @" + e.tiktok, e.site].filter(Boolean).map(esc).join(" · ")}</div>
+      <p style="margin:8px 0 0"><b>${esc(j.veredito)}</b><br>${esc(j.resumo)}</p>
+    </div>
+  </div>`;
+  if (j.etica) h += `<div class="etica"><b>${esc(j.etica.profissao)} (${esc(j.etica.conselho)}):</b> recomendações seguem o ${esc(j.etica.norma)}.${j.etica.obrigatorio ? ` Obrigatório nos anúncios: ${esc(j.etica.obrigatorio)}.` : ""}</div>`;
+
+  h += `<h2>Plano de ação (${p.acoes.length} ações)</h2>
+  <table><thead><tr><th>Prazo</th><th>Ação</th><th>Por quê</th><th>Como fazer</th></tr></thead><tbody>${p.acoes.map((a) => `
+    <tr><td><span class="pill${a.prioridade === "Alta" ? " alta" : ""}">${esc(a.prazo)}</span><br><small style="color:var(--t3)">${esc(a.prioridade)}</small></td>
+    <td><b>${esc(a.titulo)}</b></td><td>${esc(a.motivo)}</td><td>${esc(a.como_fazer)}</td></tr>`).join("")}</tbody></table>`;
+
+  h += `<h2>Passo a passo por área</h2>`;
+  let grupoAtual = "";
+  for (const a of p.areas) {
+    if (a.grupo !== grupoAtual) { grupoAtual = a.grupo; h += `<div class="rot" style="margin:16px 0 8px;font-weight:700;color:var(--t2)">${esc(GRUPO[a.grupo] || a.grupo)}</div>`; }
+    h += `<div class="area"><h3><span>${esc(a.nome)}</span><span class="n" style="color:${COR[a.rotulo] || "#999"}">${nota(a.nota)} · ${esc(a.rotulo)}</span></h3>
+      <div class="rot">O que encontramos</div><p>${esc(a.encontrei)}</p>
+      ${a.como_fazer ? `<div class="fazer"><div class="rot" style="margin-top:0">Como fazer</div><p>${esc(a.como_fazer)}</p></div>` : ""}</div>`;
+  }
+  $("#saida").innerHTML = h;
+  document.title = `Plano interno · ${e.negocio || ""}`;
+}
+</script>
+</body>
+</html>

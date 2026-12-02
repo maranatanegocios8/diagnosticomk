@@ -557,7 +557,7 @@ export function auditar(d: any, respostas: Record<string, string>, ctx: { negoci
         encontrei: (bio ? `Bio atual: "${bio.replace(/\n+/g, " / ").slice(0, 160)}${bio.length > 160 ? "…" : ""}".` : "A bio está vazia.") +
           (faltas.length ? ` Falta ${juntar(faltas)}.` : " Ela diz o que você faz, onde e como chamar.") +
           (nomeComPalavra ? "" : ` O campo nome ("${nomeCampo || ig.username}") não tem a palavra "${ctx.segmento.toLowerCase()}", que é o que as pessoas digitam na busca do Instagram.`),
-        fazer: `Nome: "${ctx.negocio} | ${ctx.segmento} em ${cidadeCurta}". Na bio: o que você faz, para quem, a cidade${et ? `, o número de registro (${et.registro})` : ""} e uma chamada como "Agende pelo link ↓".` });
+        fazer: `Nome: "${ctx.negocio} | ${ctx.segmento} em ${cidadeCurta}". Na bio: o que você faz, para quem, a cidade${et ? `, o número de registro (${et.registro})` : ""} e ${et && et.cta === "vedado" ? "o canal de contato, de forma informativa" : `uma chamada como "Agende pelo link ↓"`}.` });
       if (nota < 7) acao({ titulo: et ? "Reescrever nome e bio com especialidade, cidade, registro e canal de contato" : "Reescrever nome e bio com segmento, cidade e chamada para agendar", motivo: faltas.length ? `Hoje falta ${juntar(faltas)}.` : "O nome não ajuda a ser encontrado na busca do Instagram.", prioridade: "Média", prazo: "7 dias", peso: 34, area: "ig_bio" });
     }
     // ---- Conta e contato
@@ -602,14 +602,16 @@ export function auditar(d: any, respostas: Record<string, string>, ctx: { negoci
           encontrei: pv === 0
             ? `Nenhum dos ${n} posts recentes parece divulgar resultado, depoimento ou ${quemE} atendido. Isso está de acordo com o ${et.norma}. O próximo passo é reforçar a autoridade com conteúdo educativo.`
             : `${pv} dos ${n} posts recentes ${vb(pv, "parece falar", "parecem falar")} de resultado, depoimento ou ${quemE} atendido. O ${et.norma} não permite esse tipo de divulgação; vale revisar ${vb(pv, "o post", "os posts")}.`,
-          fazer: "" });
+          fazer: `${pv ? `Revisar ${vb(pv, "o post", "os " + pv + " posts")} com depoimento ou resultado e arquivar ou reescrever. ` : ""}Mostrar autoridade com conteúdo educativo: formação e especializações, explicações sobre o atendimento e respostas às dúvidas mais comuns, sem expor ${plq(quemE)}.` });
         if (pv > 0) acao({ titulo: `Revisar posts com depoimentos ou resultados de ${plq(quemE)}`, motivo: `${pv} dos ${n} posts recentes ${vb(pv, "parece divulgar", "parecem divulgar")} resultado, depoimento ou ${quemE}; isso merece revisão frente ao ${et.norma}.`, prioridade: "Alta", prazo: "Hoje", peso: 74, area: "ig_prova" });
         else acao({ titulo: "Publicar 1 conteúdo educativo por semana", motivo: "Conteúdo educativo é a forma ética de mostrar autoridade e ser lembrado na hora da escolha.", prioridade: "Média", prazo: "7 dias", peso: 34, area: "ig_prova" });
       } else {
       const nota = pv >= 4 ? 8 : pv >= 2 ? 6 : pv === 1 ? 5 : 3;
       area({ chave: "ig_prova", grupo: "instagram", nome: "Prova e resultados", nota,
         encontrei: `${pv} dos ${n} posts recentes ${vb(pv, "fala", "falam")} de resultado, depoimento ou cliente atendido.` + (pv === 0 ? " O perfil mostra o serviço, mas não a prova de que ele funciona." : ""),
-        fazer: "Publicar 1 prova por semana: antes e depois, depoimento em vídeo ou print de avaliação do Google, sempre com autorização do cliente." });
+        fazer: !et || et.depo === "livre" ? "Publicar 1 prova por semana: antes e depois, depoimento em vídeo ou print de avaliação do Google, sempre com autorização do cliente."
+          : et.id === "medicina" ? "Publicar conteúdo educativo sobre os tratamentos toda semana. Depoimento só de vez em quando e sóbrio (elogio repostado não pode ser reiterado), e antes e depois só com finalidade educativa."
+          : `Publicar 1 prova por semana, sempre com autorização por escrito do ${quemE}, dentro das condições abaixo.` });
       if (pv < 2) acao({ titulo: et && et.id === "medicina" ? "Publicar 1 conteúdo educativo por semana" : "Publicar 1 resultado ou depoimento de cliente por semana", motivo: `Só ${pv} dos ${n} posts recentes ${vb(pv, "mostra", "mostram")} prova; é o que convence quem ainda não te conhece.`, prioridade: pv === 0 ? "Alta" : "Média", prazo: "7 dias", peso: pv === 0 ? 50 : 36, area: "ig_prova" });
       }
     }
@@ -665,7 +667,9 @@ export function auditar(d: any, respostas: Record<string, string>, ctx: { negoci
             (tr !== null ? ` e ${tr}% das ${g.avaliacoes_analisadas} mais recentes têm resposta sua.` : ".") +
             (g.negativas_sem_resposta ? ` ${pl(g.negativas_sem_resposta, "avaliação de até 3 estrelas está", "avaliações de até 3 estrelas estão")} sem resposta.` : "") +
             (respostas.responde_avaliacoes === "sempre" && tr !== null && tr < 50 ? " Você marcou que sempre responde, mas a maioria está sem resposta." : ""),
-          fazer: "Pedir avaliação a todo cliente atendido, mandando o link direto no WhatsApp logo depois do atendimento, e responder todas as avaliações, começando pelas negativas." });
+          fazer: et && !et.aval ? "Não pedir nem incentivar avaliações, porque o código de ética da profissão restringe depoimentos. Completar o perfil e responder as avaliações que chegarem com cordialidade e sigilo, sem confirmar atendimento nem comentar o caso."
+            : et && et.sigilo ? "Convidar o cliente a avaliar no Google depois do atendimento, sem oferecer nada em troca, e responder todas as avaliações com sigilo, sem confirmar atendimento nem comentar o caso, começando pelas negativas."
+            : "Pedir avaliação a todo cliente atendido, mandando o link direto no WhatsApp logo depois do atendimento, e responder todas as avaliações, começando pelas negativas." });
         if (g.negativas_sem_resposta > 0) acao({ titulo: "Responder as avaliações negativas sem resposta", motivo: `${pl(g.negativas_sem_resposta, "crítica recente fica", "críticas recentes ficam")} à vista de todo cliente novo; uma boa resposta mostra cuidado.`, prioridade: "Alta", prazo: "Hoje", peso: 72, area: "avaliacoes" });
         if ((rel !== null && rel < 0.6) || g.avaliacoes < 20) acao({ titulo: "Pedir avaliação no Google a todo cliente atendido", motivo: mediaAvalConc ? `São ${fmt(g.avaliacoes)} avaliações contra ${fmt(Math.round(mediaAvalConc))} em média dos concorrentes; volume de avaliações pesa na posição do Maps.` : `São ${fmt(g.avaliacoes)} avaliações; volume pesa na posição do Maps e na confiança.`, prioridade: "Alta", prazo: "Esta semana", peso: 70, area: "avaliacoes" });
         if (ult !== null && ult > 30 && !((rel !== null && rel < 0.6) || g.avaliacoes < 20)) acao({ titulo: "Voltar a receber avaliações toda semana", motivo: `A última avaliação é de ${pl(ult, "dia", "dias")} atrás; avaliações paradas passam a impressão de movimento fraco.`, prioridade: "Média", prazo: "Esta semana", peso: 46, area: "avaliacoes" });
@@ -686,7 +690,8 @@ export function auditar(d: any, respostas: Record<string, string>, ctx: { negoci
           encontrei: (pos ? `Na busca "${ctx.segmento.toLowerCase()}" em ${ctx.cidade}, você aparece em ${pos}º.` : `Na busca "${ctx.segmento.toLowerCase()}" em ${ctx.cidade}, você não aparece entre os ${c.total_listados} primeiros.`) +
             (top.length ? ` À sua frente ou ao seu lado estão ${juntar(top)}.` : "") +
             (concs.length ? ` ${concComSite} de ${concs.length} concorrentes têm site ligado ao perfil.` : ""),
-          fazer: "Os três fatores que você controla para subir no Maps: perfil completo com a categoria certa, avaliações novas toda semana e posts frequentes no Perfil da Empresa." });
+          fazer: et && !et.aval ? "Os fatores que você controla para subir no Maps sem pedir avaliações: perfil completo com a categoria certa, fotos do ambiente e posts informativos frequentes no Perfil da Empresa."
+            : "Os três fatores que você controla para subir no Maps: perfil completo com a categoria certa, avaliações novas toda semana e posts frequentes no Perfil da Empresa." });
         if (!pos || pos > 3) acao({ titulo: `Entrar no top 3 do Google Maps para "${ctx.segmento.toLowerCase()}" em ${cidadeCurta}`, motivo: pos ? `Hoje você está em ${pos}º; a maior parte dos cliques fica com os 3 primeiros.` : "Hoje você não aparece entre os primeiros; a maior parte dos cliques fica com os 3 primeiros.", prioridade: "Média", prazo: "Mensal", peso: 44, area: "busca" });
       }
     }
@@ -719,7 +724,10 @@ export function auditar(d: any, respostas: Record<string, string>, ctx: { negoci
           (ok.length ? `Tem ${juntar(ok)}. ` : "") + (falta.length ? `Não encontramos ${juntar(falta)}. ` : "") +
           (s.sem_descricao ? `${pl(s.sem_descricao, "página está", "páginas estão")} sem descrição para o Google. ` : "Todas as páginas lidas têm descrição para o Google. ") +
           (et ? (s.depoimentos ? (et.depo === "vedado" ? `Há depoimentos ou avaliações no site, o que o ${et.norma} não permite. ` : et.depo === "condicionado" ? `Há depoimentos no site; confira a autorização exigida pelo ${et.norma}. ` : "Há depoimentos ou avaliações no site. ") : "") + (et.preco === "livre" && !s.precos ? "Não aparecem preços no texto. " : "") : (s.precos ? "" : "Não aparecem preços no texto. ") + (s.depoimentos ? "Há depoimentos ou avaliações no site." : "Não há depoimentos de clientes no texto lido.")),
-        fazer: falta.length ? `Colocar ${juntar(falta.slice(0, 3))}${s.depoimentos ? "" : " e uma seção com 3 depoimentos de clientes"}.` : "Colocar depoimentos e as avaliações do Google na página inicial e testar a velocidade no PageSpeed Insights." });
+        fazer: falta.length
+          ? `Colocar ${juntar(falta.slice(0, 3))}${s.depoimentos ? "" : !et || et.depo === "livre" ? " e uma seção com 3 depoimentos de clientes" : et.depo === "condicionado" ? " e, só com autorização por escrito, uma seção de depoimentos" : ""}.`
+          : !et || et.depo === "livre" ? "Colocar depoimentos e as avaliações do Google na página inicial e testar a velocidade no PageSpeed Insights."
+          : "Manter o site atualizado com conteúdo educativo e testar a velocidade no PageSpeed Insights." });
       if (!s.whatsapp) acao({ titulo: "Colocar botão de WhatsApp com mensagem pronta no site", motivo: "É no WhatsApp que o cliente quer falar; sem o botão, parte dos visitantes desiste.", prioridade: "Alta", prazo: "Hoje", peso: 64, area: "site" });
       if (!s.mobile) acao({ titulo: "Adaptar o site para celular", motivo: "A maioria das buscas locais é feita no celular, e o site não tem versão adaptada.", prioridade: "Alta", prazo: "15 dias", peso: 60, area: "site" });
       if (!s.https) acao({ titulo: "Ativar o HTTPS (cadeado) no site", motivo: "Sem ele, o navegador avisa o visitante que o site \"não é seguro\".", prioridade: "Média", prazo: "7 dias", peso: 44, area: "site" });
@@ -791,6 +799,17 @@ export function auditar(d: any, respostas: Record<string, string>, ctx: { negoci
     if (et && et.cta !== "livre" && (iv === "impulsiono" || (iv === "nada" && (or === "indicacao" || or === "passagem")))) acao({ titulo: "Avaliar anúncios dentro da norma do conselho", motivo: `Anúncio pago é possível, mas dentro das regras do ${et.norma}.`, prioridade: "Média", prazo: "15 dias", peso: 24, area: "atendimento" });
     else if (iv === "impulsiono") acao({ titulo: "Trocar o \"impulsionar\" por anúncios de mensagem para o WhatsApp", motivo: "Impulsionar gasta verba com curtidas; anúncios de mensagem para quem está perto trazem conversa com quem quer comprar.", prioridade: "Média", prazo: "15 dias", peso: 28, area: "atendimento" });
     else if (iv === "nada" && (or === "indicacao" || or === "passagem")) acao({ titulo: "Testar anúncios de mensagem com verba pequena", motivo: `Hoje os clientes chegam por ${FRASE.origem[or]}, um canal que você não controla. Anúncio para quem está perto traz conversa no WhatsApp no mesmo dia.`, prioridade: "Média", prazo: "15 dias", peso: 26, area: "atendimento" });
+  }
+
+  // ======================= PASSO A PASSO (USO INTERNO) =======================
+  // o "o que fazer" de cada área, antes de virar "Como a Maranata resolve". Não vai para o lead: só a equipe vê,
+  // pela página interna (para a reunião ou para executar o plano).
+  const passoAPasso: Record<string, string> = {};
+  for (const ar of areas) passoAPasso[ar.chave] = ar.fazer;
+  if (et) { // as mesmas regras da profissão que o relatório do lead mostra, no passo a passo também
+    if (passoAPasso.ig_prova) passoAPasso.ig_prova = sem(`${passoAPasso.ig_prova} ${et.depo === "condicionado" ? `Depoimentos: ${et.depoTxt}.` : ""} ${et.antes === "condicionado" ? `Antes e depois: ${et.antesTxt}.` : ""} ${et.extra}`);
+    if (passoAPasso.ig_bio && et.obrig) passoAPasso.ig_bio = `${passoAPasso.ig_bio} Obrigatório: ${et.obrig}.`;
+    if (passoAPasso.site) passoAPasso.site = sem(`${passoAPasso.site} ${et.obrig ? `Obrigatório: ${et.obrig}.` : ""} ${et.precoTxt ? `Preço: ${et.precoTxt}.` : ""}`);
   }
 
   // ======================= O QUE A MARANATA FAZ =======================
@@ -918,6 +937,13 @@ export function auditar(d: any, respostas: Record<string, string>, ctx: { negoci
     // as 3 de maior impacto, mostradas do prazo mais próximo para o mais distante
     faca_agora: planoImpacto.slice(0, 3).sort((x, y) => (ORDEM_PRAZO[x.prazo] - ORDEM_PRAZO[y.prazo]) || ordenar(x, y)),
     plano,
+    // SÓ USO INTERNO: o servidor tira isto do relatório do lead (ver index.ts). Passo a passo de cada área e o plano completo.
+    plano_interno: {
+      areas: (["google", "instagram", "site", "tiktok", "atendimento"] as Area["grupo"][]).flatMap((gr) => porGrupo(gr)).map((a) => ({
+        grupo: a.grupo, nome: a.nome, nota: a.nota, rotulo: a.rotulo, encontrei: a.encontrei, como_fazer: sem(passoAPasso[a.chave] || ""),
+      })),
+      acoes: plano.map(({ titulo, motivo, prioridade, prazo, area }) => ({ titulo, motivo, prioridade, prazo, area, como_fazer: sem(passoAPasso[area] || "") })),
+    },
   };
 }
 
