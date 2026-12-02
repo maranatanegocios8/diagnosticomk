@@ -948,6 +948,13 @@ body.relatorio .barra-acao .icone{color:#17132B;background:#fff;border:1px solid
   .selo .nucleo{transform:none}.selo .r2,.selo .nucleo svg{stroke-dashoffset:0}
   .varredura,.faiscas,.ganho,.feixe{display:none}
   .cena *{animation-duration:1ms!important;animation-delay:0s!important;animation-iteration-count:1!important}
+  /* sem animação, o que só aparecia por animação precisa já nascer visível (senão o card do site fica vazio) */
+  .cena[data-cena="site"] .pag-s{opacity:1!important}
+  .cena[data-cena="site"] .marca-s{opacity:1!important;transform:none!important}
+  .cena[data-cena="site"] .prog-s{opacity:0}
+  .cena[data-cena="ligar"] .acoes-c .mini{opacity:1!important;transform:none!important}
+  .cena[data-cena="ligar"] .st-c .s1{opacity:0!important}
+  .cena[data-cena="ligar"] .st-c .s2{opacity:1!important}
 }
 
 /* ================= computador ================= */
