@@ -2106,12 +2106,24 @@ const PASSOS = [
     etq: "Etapa 2 de 4 concluída",
     titulo: () => "Vitrine digital registrada.",
     porque: () => `Agora, ${perguntasDaEtapa(2)} perguntas de um toque sobre como os clientes chegam e o momento da empresa. É o que transforma os dados em plano de ação.`,
-    itens: () => [
-      ["google", "Perfil no Google", E.maps_url ? "lido direto pelo link" : E.respostas.tem_google === "nao" ? "entra como oportunidade" : "vamos procurar pelo nome", E.respostas.tem_google === "nao"],
-      ["instagram", E.instagram ? `Instagram @${E.instagram}` : "Instagram", E.instagram ? "10 pontos de análise" : "entra como oportunidade", !E.instagram, "ig"],
-      ...(E.tiktok ? [["tiktok", `TikTok @${E.tiktok}`, "frequência e alcance", false, "tt"]] : []),
-      ["site", E.site ? hostDe(E.site) : "Site", E.site ? "até 8 páginas lidas" : "vamos procurar no Google e na bio", !E.site],
-    ] },
+    // [ícone, título, o que vamos analisar, cinza?, classe do ícone, etiqueta]
+    itens: () => {
+      const semGoogle = E.respostas.tem_google === "nao";
+      return [
+        ["google", "Perfil no Google",
+          semGoogle ? "sem perfil: entra no plano como oportunidade" : E.maps_url ? "nota, avaliações, fotos e posição no Maps, direto pelo link" : "achamos pelo nome e analisamos nota, avaliações e posição",
+          semGoogle, "", semGoogle ? "oportunidade" : "vamos analisar"],
+        ["instagram", E.instagram ? `Instagram @${E.instagram}` : "Instagram",
+          E.instagram ? "frequência, Reels, engajamento, bio, link e prova" : "sem perfil: entra no plano como oportunidade",
+          !E.instagram, "ig", E.instagram ? "vamos analisar" : "oportunidade"],
+        ["tiktok", E.tiktok ? `TikTok @${E.tiktok}` : "TikTok",
+          E.tiktok ? "frequência dos vídeos e alcance de cada um" : "sem perfil: não entra na nota",
+          !E.tiktok, "tt", E.tiktok ? "vamos analisar" : "fora da nota"],
+        ["site", E.site ? hostDe(E.site) : "Site",
+          E.site ? "até 8 páginas: celular, segurança, WhatsApp e agendamento" : "procuramos no Google e na bio e analisamos o que encontrarmos",
+          false, "", "vamos analisar"],
+      ];
+    } },
   { id: "origem_clientes", g: 2, peso: 8, secao: "Como os clientes chegam", tipo: "escolha", resp: true,
     titulo: () => "De onde vem a maior parte dos seus clientes?",
     porque: "Mostra o quanto o movimento depende de canais que você não controla.",
