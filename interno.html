@@ -50,10 +50,10 @@ th{background:#FAF9FD;font-size:12px;color:var(--t2);text-transform:uppercase;le
 <body>
 <main>
   <h1>Plano de ação completo</h1>
-  <p class="sub">Uso interno da Maranata. Cole o ID que o cliente mandou no WhatsApp.</p>
+  <p class="sub">Uso interno da Maranata. Cole o código que o cliente mandou no WhatsApp ou que aparece no PDF dele.</p>
 
   <form class="caixa" id="f" autocomplete="off">
-    <label>ID do diagnóstico<input id="id" placeholder="d9288b91-98e2-40ff-a21b-b72f5f5ced7c" spellcheck="false"></label>
+    <label>Código do diagnóstico<input id="id" placeholder="D9288B91 (ou o ID completo)" spellcheck="false"></label>
     <label>Chave da equipe<input id="chave" type="password" spellcheck="false"></label>
     <div class="linha">
       <button type="submit">Abrir plano</button>
@@ -78,10 +78,11 @@ const idUrl = new URLSearchParams(location.search).get("id"); if (idUrl) $("#id"
 
 $("#f").addEventListener("submit", async (ev) => {
   ev.preventDefault();
-  const id = ($("#id").value.match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i) || [])[0];
+  const bruto = $("#id").value.trim();
+  const id = (bruto.match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i) || bruto.match(/\b[0-9a-f]{8}\b/i) || [])[0];
   const chave = $("#chave").value.trim();
   $("#msg").textContent = "";
-  if (!id) return ($("#msg").textContent = "Cole o ID completo do diagnóstico.");
+  if (!id) return ($("#msg").textContent = "Cole o código de 8 caracteres (ex.: D9288B91) ou o ID completo.");
   if (!chave) return ($("#msg").textContent = "Informe a chave da equipe.");
   try { if ($("#lembrar").checked) sessionStorage.setItem("mk_chave", chave); else sessionStorage.removeItem("mk_chave"); } catch {}
   $("#saida").innerHTML = '<p class="sub">Carregando…</p>';

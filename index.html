@@ -2744,8 +2744,9 @@ function mostrarEntrega(negocio) {
     ? `O relatório continua sendo montado e o link chega no seu e-mail (${E.email}).`
     : "O relatório continua sendo montado e fica salvo no link do seu Diagnóstico MK.";
   // só o ID do diagnóstico (sem link): a equipe localiza o relatório e envia para o cliente
+  // o mesmo código de 8 caracteres que aparece no relatório, no PDF e no e-mail
   const idDiag = (String(E.link || "").match(/[?&]r=([0-9a-f-]{36})/i) || [])[1] || "";
-  const msg = `Oi! Acabei de fazer o Diagnóstico MK${negocio ? ` da ${negocio}` : ""}. Quero receber o relatório por aqui.${idDiag ? `\n\nID do diagnóstico: ${idDiag}` : ""}`;
+  const msg = `Oi! Acabei de fazer o Diagnóstico MK${negocio ? ` da ${negocio}` : ""}. Quero receber o relatório por aqui.${idDiag ? `\n\nCódigo do diagnóstico: ${idDiag.slice(0, 8).toUpperCase()}` : ""}`;
   $("#ent-zap").href = `https://wa.me/${CONFIG.WHATSAPP}?text=${encodeURIComponent(msg)}`;
   $("#ent-zap").innerHTML = `${ZAP_ICONE}Receber o relatório no WhatsApp`;
   $("#entrega").hidden = false;
@@ -2887,7 +2888,8 @@ function relatorioHTML(R) {
       <div class="topo">
         <img class="logo" src="${CONFIG.LOGO}" alt="Maranata Marketing">
         <div><div class="mono">Relatório do Diagnóstico MK</div><h1>${esc(R.titulo || R.negocio)}</h1>
-          <div class="meta">Coleta de ${data} · ${esc((R.fontes || []).join(", "))} · ${esc(R.cidade)}</div></div>
+          <div class="meta">Coleta de ${data} · ${esc((R.fontes || []).join(", "))} · ${esc(R.cidade)}</div>
+          ${R.codigo ? `<div class="meta">Código do diagnóstico: <b style="letter-spacing:.06em">${esc(R.codigo)}</b></div>` : ""}</div>
       </div>
       <div class="nota">
         <div class="anel"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" fill="none" stroke="rgba(255,255,255,.12)" stroke-width="11"/>

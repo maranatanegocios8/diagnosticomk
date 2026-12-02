@@ -339,7 +339,8 @@ async function enviarEmail(row: any) {
   <tr><td bgcolor="#14102B" style="background:#14102B;border-radius:0 0 18px 18px;padding:20px 28px;font-family:${SANS};text-align:center">
     <div style="font-size:13px;color:#DCD6F2"><b style="color:#FFFFFF">Maranata Marketing</b> · <a href="${escHtml(SITE_MARANATA)}" style="color:#C9B8FF;text-decoration:underline">${escHtml(String(SITE_MARANATA).replace(/^https?:\/\//, ""))}</a></div>
     <div style="font-size:13px;color:#DCD6F2;margin-top:8px">Fale com a gente por e-mail: <a href="mailto:contato@maranatamarketing.com" style="color:#C9B8FF;font-weight:bold;text-decoration:underline">contato@maranatamarketing.com</a></div>
-    <div style="font-size:11px;line-height:1.6;color:#8E86B5;margin-top:8px">Você recebeu este e-mail porque pediu o Diagnóstico MK da ${escHtml(row.negocio)}. Guarde-o: o link abre o seu relatório completo.</div>
+    <div style="font-size:13px;color:#DCD6F2;margin-top:8px">Código do seu diagnóstico: <b style="color:#FFFFFF;letter-spacing:1px">${escHtml(String(row.id).slice(0, 8).toUpperCase())}</b></div>
+    <div style="font-size:11px;line-height:1.6;color:#8E86B5;margin-top:8px">Você recebeu este e-mail porque pediu o Diagnóstico MK da ${escHtml(row.negocio)}. Guarde-o: o link abre o seu relatório completo. Ao falar com a gente, informe o código acima.</div>
   </td></tr>
  </table>
 </td></tr></table></body></html>`;
@@ -352,6 +353,7 @@ async function enviarEmail(row: any) {
     `Agende a revisão gratuita de 15 minutos: ${zap}`,
     `Maranata Marketing · ${SITE_MARANATA}`,
     `Contato por e-mail: contato@maranatamarketing.com`,
+    `Código do seu diagnóstico: ${String(row.id).slice(0, 8).toUpperCase()}`,
   ].filter(Boolean).join("\n\n");
   try {
     const res = await fetch("https://api.resend.com/emails", {
@@ -389,9 +391,16 @@ async function consultarInterno(req: Request, u: URL) {
   const naoAchou = () => json(req, { erro: "Não encontrado." }, 404);
   if (!INTERNO_CHAVE || INTERNO_CHAVE.length < 16) return naoAchou();                      // sem chave configurada, a consulta não existe
   if (!(await iguais(req.headers.get("x-chave-interna") || "", INTERNO_CHAVE))) return json(req, { erro: "Chave inválida." }, 401);
-  const id = (u.searchParams.get("interno") || "").trim();
-  if (!UUID.test(id)) return json(req, { erro: "ID inválido." }, 400);
-  const { data: row } = await db.from(TABELA).select("*").eq("id", id).maybeSingle();
+  // aceita o ID completo ou o código de 8 letras que aparece no relatório, no PDF, no e-mail e no WhatsApp
+  const id = (u.searchParams.get("interno") || "").trim().toLowerCase();
+  let row: any = null;
+  if (UUID.test(id)) {
+    ({ data: row } = await db.from(TABELA).select("*").eq("id", id).maybeSingle());
+  } else if (/^[0-9a-f]{8}$/.test(id)) {
+    const { data } = await db.from(TABELA).select("*").gte("id", `${id}-0000-0000-0000-000000000000`).lte("id", `${id}-ffff-ffff-ffff-ffffffffffff`).limit(2);
+    if (data && data.length > 1) return json(req, { erro: "Mais de um diagnóstico com esse código. Use o ID completo." }, 409);
+    row = data?.[0] ?? null;
+  } else return json(req, { erro: "Informe o código de 8 caracteres ou o ID completo." }, 400);
   if (!row) return naoAchou();
   if (row.status !== "done" || !row.dados) return json(req, { erro: "Este diagnóstico ainda não terminou." }, 409);
   const a = auditar(row.dados, row.respostas || {}, { negocio: row.negocio, segmento: row.segmento, cidade: row.cidade });
