@@ -168,6 +168,8 @@ button{font-family:inherit}
 .btn-perola{color:#140F35;background:linear-gradient(180deg,#FFFFFF,#E7E0FF);box-shadow:inset 0 1px 0 #fff,inset 0 -1px 0 rgba(120,90,220,.25),0 18px 44px -18px rgba(170,140,255,.9)}
 .btn-perola::after{content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 30%,rgba(255,255,255,.8) 48%,transparent 66%);transform:translateX(-120%)}
 .btn-perola.brilho::after{animation:brilho 1.5s var(--ease) .5s}
+.auto-barra{position:absolute;left:0;bottom:0;width:100%;height:3px;background:linear-gradient(90deg,#8B5CF6,#3DDC97);transform:scaleX(0);transform-origin:left;animation:contagem var(--t,3200ms) linear forwards;pointer-events:none}
+@keyframes contagem{to{transform:scaleX(1)}}
 .btn-perola.espera{filter:saturate(.4) brightness(.78);box-shadow:inset 0 1px 0 rgba(255,255,255,.6)}
 .btn-perola:disabled{opacity:.6}
 @keyframes brilho{to{transform:translateX(120%)}}
@@ -946,10 +948,10 @@ body.relatorio .barra-acao .icone{color:#17132B;background:#fff;border:1px solid
 
 @media (prefers-reduced-motion:reduce){
   /* os cards de demonstração (.cena: rotas, ligar, site, salvar) são o produto da página e precisam animar; o resto respeita a preferência */
-  *:not(.cena):not(.cena *),*:not(.cena):not(.cena *)::before,*:not(.cena):not(.cena *)::after{animation:none!important;transition:none!important}
-  .passo h2 .w,.passo .porque,.passo .secao,.opcao,.passo .tarde,.desbloq li,.medidor-p,.previa,.inclui li,.ganhos li,.marco .etq-etapa{opacity:1!important;transform:none!important;filter:none!important}
-  .selo .nucleo{transform:none}.selo .r2,.selo .nucleo svg{stroke-dashoffset:0}
-  .varredura,.faiscas,.ganho,.feixe{display:none}
+  /* a animação de etapa concluída (.marco: selo, "liberado", faíscas e a barra do avanço automático) também é parte do produto e anima */
+  *:not(.cena):not(.cena *):not(.marco):not(.marco *):not(.auto-barra),*:not(.cena):not(.cena *):not(.marco):not(.marco *):not(.auto-barra)::before,*:not(.cena):not(.cena *):not(.marco):not(.marco *):not(.auto-barra)::after{animation:none!important;transition:none!important}
+  .passo h2 .w,.passo .porque,.passo .secao,.opcao,.passo .tarde,.medidor-p,.previa,.inclui li,.ganhos li{opacity:1!important;transform:none!important;filter:none!important}
+  .varredura,.ganho,.feixe{display:none}
 }
 
 /* ================= computador ================= */
@@ -1963,7 +1965,8 @@ function normalizarSite(v) {
 function hostDe(u) { try { return new URL(/^https?:\/\//.test(u) ? u : "https://" + u).hostname.replace(/^www\./, ""); } catch { return u; } }
 const visivel = (p) => !p.cond || p.cond();
 const respondidos = new Set();
-let atual = 0, precisaoMostrada = 0;
+let atual = 0, precisaoMostrada = 0, marcoTimer = null;
+const MARCO_AUTO_MS = 3200;   // tempo da animação de etapa concluída antes de seguir sozinho
 const precisao = () => PASSOS.reduce((s, p) => s + (respondidos.has(p.id) && visivel(p) ? (p.peso || 0) : 0), 0);
 function proximoIndice(i, dir) { let j = i + dir; while (PASSOS[j] && !visivel(PASSOS[j])) j += dir; return j; }
 
@@ -2138,6 +2141,12 @@ function renderPasso(dir = 1) {
     b.disabled = false; b.classList.remove("abrindo");
     b.innerHTML = p.id === "email" ? `${ICONE_CADEADO}Desbloquear meu Diagnóstico MK` : p.trava ? `${ICONE_CADEADO}Liberar meu relatório` : p.tipo === "marco" ? "Continuar" : "Continuar";
     b.classList.toggle("brilho", p.tipo === "marco" || p.id === "email");
+    clearTimeout(marcoTimer);
+    if (p.tipo === "marco" && !p.trava && dir > 0) {                 // etapa concluída: anima e segue sozinha (o botão continua valendo)
+      b.style.setProperty("--t", `${MARCO_AUTO_MS}ms`);
+      b.insertAdjacentHTML("beforeend", `<i class="auto-barra" aria-hidden="true"></i>`);
+      marcoTimer = setTimeout(() => { if (PASSOS[atual] === p && $("#t-quiz").classList.contains("ativa")) proximo(); }, MARCO_AUTO_MS);
+    }
     $("#alerta").textContent = "";
     if (p.tipo === "marco") {
       vibrar([10, 50, 18]);
@@ -2324,6 +2333,7 @@ function avancarPara(dir) {
   atual = j; renderPasso(dir);
 }
 function proximo() {
+  clearTimeout(marcoTimer);
   const p = PASSOS[atual];
   const antes = precisao();
   if (!coletar(p)) return;
