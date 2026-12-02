@@ -2950,17 +2950,28 @@ function relatorioHTML(R) {
   </td></tr></tbody></table></article>`;
 }
 
+/* relatório de exemplo: só para ver, sem nada que abra outra página nem chamada para contratar */
+function limparDemo() {
+  $$("#t-res .faixa-cta, #t-res .fecho, #t-res [data-compartilhar]").forEach((el) => el.remove());
+  $$("#t-res a").forEach((a) => {                     // links viram texto comum, com a mesma aparência
+    const s = document.createElement("span");
+    s.className = a.className; s.innerHTML = a.innerHTML;
+    a.replaceWith(s);
+  });
+}
 function renderizar(R) {
   clearInterval(tCron); clearInterval(tFato);
   E.negocioRes = R.negocio;
   const zap = `https://wa.me/${(R.cta && R.cta.whatsapp) || CONFIG.WHATSAPP}?text=${encodeURIComponent((R.cta && R.cta.mensagem) || "")}`;
   $("#barra-zap").href = zap; $("#barra-zap").innerHTML = `${ZAP_ICONE}${esc(CONFIG.OFERTA.curto)}`;
   $("#t-res").innerHTML = relatorioHTML(R);
+  if (R.demo) limparDemo();
   document.title = `Diagnóstico MK ${R.negocio} ${new Date(R.gerado_em || Date.now()).toLocaleDateString("pt-BR").replace(/\//g, "-")}`;
   mostrar("t-res");
   medir("raiox_pronto", { nota: R.nota, faixa: R.faixa || "" }, true);
   $$("#t-res [data-pdf]").forEach((b) => b.addEventListener("click", () => { vibrar(); medir("pdf_baixar"); window.print(); }));
   $$("#t-res [data-compartilhar]").forEach((b) => b.addEventListener("click", compartilhar));
+  if (R.demo) { $("#barra-acao").classList.remove("on"); return; } // exemplo: sem a barra de "Pedir meu plano"
   const barra = $("#barra-acao"); let passou = false, fim = false;
   const atualizar = () => barra.classList.toggle("on", passou && !fim);
   new IntersectionObserver(([e]) => { passou = !e.isIntersecting && e.boundingClientRect.top < 0; atualizar(); }).observe($("#rel-hero"));
@@ -3076,6 +3087,9 @@ function demoResultado(c = {}) {
   if (c.nome) r.nome = c.nome.split(" ")[0];
   r.gerado_em = new Date().toISOString();
   r.avisos = ["Modo demonstração: os dados deste relatório são fictícios."];
+  // exemplo fictício: nenhum link (Instagram, Google, site) nem chamada para a Maranata
+  r.demo = true; r.cta = null; r.link = null;
+  for (const l of [r.informado || [], r.perfil || []]) for (const x of l) delete x.link;
   return r;
 }
 async function demoRodar(c) {
