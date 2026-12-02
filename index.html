@@ -2733,6 +2733,7 @@ async function acompanhar(id) {
   while (Date.now() - ini < CONFIG.LIMITE_MS) {
     try {
       const r = await fetch(`${CONFIG.API_URL}?id=${encodeURIComponent(id)}`, { cache: "no-store" });
+      if (r.status === 429) { await esperar(CONFIG.INTERVALO_MS * 3); continue; } // limite de consultas: só espera um pouco mais e segue
       const j = await r.json(); falhas = 0;
       if (r.status === 404) return erro("Não encontramos esse Diagnóstico MK. Comece um novo pelo botão abaixo.");
       if (j.status === "pronto") { pintar({ google: "ok", concorrentes: "ok", instagram: "ok", tiktok: "ok", site: "ok", rel: "ok" }); vibrar([12, 60, 12]); await esperar(700); return renderizar(j.resultado); }

@@ -31,6 +31,13 @@ const LIMITE_POR_EMPRESA = Number(env("LIMITE_POR_EMPRESA_DIA", "2"));
 const LIMITE_POR_WHATSAPP = Number(env("LIMITE_POR_WHATSAPP_DIA", "4"));
 const LIMITE_POR_IP = Number(env("LIMITE_POR_IP_DIA", "8"));
 const TEMPO_MAX_ROBOS_MS = 5 * 60_000;
+// limites contra sobrecarga (todos ajustáveis por secret, sem novo deploy)
+const LIMITE_POR_EMAIL = Number(env("LIMITE_POR_EMAIL_DIA", "4"));
+const LIMITE_POR_IP_10MIN = Number(env("LIMITE_POR_IP_10MIN", "3"));         // rajada de diagnósticos da mesma conexão
+const LIMITE_GLOBAL_HORA = Number(env("LIMITE_GLOBAL_HORA", "60"));           // teto do sistema inteiro: protege os créditos da Apify
+const LIMITE_GLOBAL_DIA = Number(env("LIMITE_GLOBAL_DIA", "300"));
+const LIMITE_LEITURAS_MIN = Number(env("LIMITE_LEITURAS_POR_IP_MIN", "90"));  // a página consulta a cada 3,5 s (~17/min)
+const LIMITE_INICIOS_MIN = Number(env("LIMITE_INICIOS_POR_IP_MIN", "5"));
 const PAGINA_URL = env("PAGINA_URL");                  // ex.: https://maranatamarketing.com/raio-x
 const RESEND_API_KEY = env("RESEND_API_KEY");          // opcional: envia o link do relatório por e-mail
 const EMAIL_REMETENTE = env("EMAIL_REMETENTE", "Maranata Marketing <raio-x@maranatamarketing.com>");
@@ -69,6 +76,26 @@ function cors(req: Request) {
 const json = (req: Request, body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json; charset=utf-8", ...cors(req) } });
 
+// ---------------- LIMITES DE USO ----------------
+// Janela deslizante em memória: barra rajadas antes de tocar no banco ou na Apify. Vale por instância da função
+// (o Supabase pode ter mais de uma), por isso os limites que custam dinheiro também são conferidos no banco, em iniciar().
+const janelas = new Map<string, number[]>();
+function estourou(chave: string, max: number, janelaMs: number) {
+  const agora = Date.now();
+  const v = (janelas.get(chave) || []).filter((t) => agora - t < janelaMs);
+  const passou = v.length >= max;
+  if (!passou) v.push(agora);
+  janelas.set(chave, v);
+  if (janelas.size > 5000) for (const [k, l] of janelas) if (!l.length || agora - l[l.length - 1] > 10 * 60_000) janelas.delete(k);
+  return passou;
+}
+const ipDe = (req: Request) => (req.headers.get("x-forwarded-for") || "").split(",")[0].trim() || null;
+function muitas(req: Request, erro: string, segundos = 60) {
+  const r = json(req, { erro, limite: true }, 429);
+  r.headers.set("Retry-After", String(segundos));
+  return r;
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors(req) });
   try {
@@ -82,6 +109,9 @@ Deno.serve(async (req) => {
       if (!permitidas.includes(origem)) return json(req, { erro: "Origem não autorizada." }, 403);
     }
     if (ehApify) return await avancar(req, u);
+    const ipReq = ipDe(req) || "sem-ip";
+    if (req.method === "GET" && estourou(`le:${ipReq}`, LIMITE_LEITURAS_MIN, 60_000)) return muitas(req, "Muitas consultas seguidas. Aguarde um minuto.");
+    if (req.method === "POST" && estourou(`ini:${ipReq}`, LIMITE_INICIOS_MIN, 60_000)) return muitas(req, "Muitas tentativas seguidas. Aguarde um minuto e tente de novo.");
     if (req.method === "POST") return await iniciar(req);
     if (req.method === "GET" && u.searchParams.has("stats")) return await estatisticas(req);
     if (req.method === "GET") return await consultar(req);
@@ -168,9 +198,22 @@ async function iniciar(req: Request) {
     return json(req, { erro: "Este diagnóstico já foi gerado hoje. Abra o link que enviamos por e-mail ou fale com a gente no WhatsApp." }, 429);
   }
   if ((anteriores || []).length >= LIMITE_POR_WHATSAPP) return json(req, { erro: "Você já fez vários diagnósticos hoje. Fale com a gente no WhatsApp para uma análise completa." }, 429);
-  if (ip) {
-    const { count } = await db.from(TABELA).select("id", { count: "exact", head: true }).eq("ip", ip).gte("created_at", desde);
-    if ((count || 0) >= LIMITE_POR_IP) return json(req, { erro: "Muitas análises a partir desta conexão hoje. Tente amanhã ou fale com a gente no WhatsApp." }, 429);
+  const contar = async (filtro: (q: any) => any) => { const { count } = await filtro(db.from(TABELA).select("id", { count: "exact", head: true })); return count || 0; };
+  const dezMin = new Date(Date.now() - 10 * 60_000).toISOString();
+  const umaHora = new Date(Date.now() - 3_600_000).toISOString();
+  const [porEmail, porIpDia, porIp10, globalHora, globalDia] = await Promise.all([
+    contar((q) => q.eq("email", email).gte("created_at", desde)),
+    ip ? contar((q) => q.eq("ip", ip).gte("created_at", desde)) : 0,
+    ip ? contar((q) => q.eq("ip", ip).gte("created_at", dezMin)) : 0,
+    contar((q) => q.gte("created_at", umaHora)),
+    contar((q) => q.gte("created_at", desde)),
+  ]);
+  if (porEmail >= LIMITE_POR_EMAIL) return muitas(req, "Você já fez vários diagnósticos hoje com este e-mail. Fale com a gente no WhatsApp para uma análise completa.", 3600);
+  if (porIpDia >= LIMITE_POR_IP) return muitas(req, "Muitas análises a partir desta conexão hoje. Tente amanhã ou fale com a gente no WhatsApp.", 3600);
+  if (porIp10 >= LIMITE_POR_IP_10MIN) return muitas(req, "Muitas análises seguidas desta conexão. Aguarde alguns minutos e tente de novo.", 600);
+  if (globalHora >= LIMITE_GLOBAL_HORA || globalDia >= LIMITE_GLOBAL_DIA) {
+    console.warn("limite global atingido", { globalHora, globalDia });
+    return muitas(req, "Estamos com muitas análises agora. Tente de novo em alguns minutos ou fale com a gente no WhatsApp.", 900);
   }
 
   const utm: Record<string, string> = {};
@@ -322,14 +365,19 @@ async function enviarEmail(row: any) {
 async function avancar(req: Request, u: URL) {
   const id = u.searchParams.get("avancar") || "";
   if (!UUID.test(id) || u.searchParams.get("k") !== await chave(id)) return json(req, { ok: false }, 403);
-  try { await processar(id); } catch (e) { console.error("avancar", e); }
+  try { await processar(id, true); } catch (e) { console.error("avancar", e); }
   return json(req, { ok: true });
 }
 
 // ---------------- GET ?stats: prova social ----------------
 
+let cacheStats: { t: number; n: number } | null = null; // a capa de todo visitante pede isso: 1 consulta ao banco por minuto basta
 async function estatisticas(req: Request) {
-  const { count } = await db.from(TABELA).select("id", { count: "exact", head: true }).eq("status", "done");
+  if (!cacheStats || Date.now() - cacheStats.t > 60_000) {
+    const { count } = await db.from(TABELA).select("id", { count: "exact", head: true }).eq("status", "done");
+    cacheStats = { t: Date.now(), n: count || 0 };
+  }
+  const count = cacheStats.n;
   return new Response(JSON.stringify({ analisadas: count || 0 }), {
     headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "public, max-age=600", ...cors(req) },
   });
@@ -352,11 +400,17 @@ async function consultar(req: Request) {
   return resp;
 }
 
-async function processar(id: string): Promise<Record<string, unknown> | null> {
+// quando a Apify foi consultada por último para cada diagnóstico: várias abas abertas (ou alguém repetindo a consulta)
+// não multiplicam as chamadas à Apify. O aviso da própria Apify (?avancar) sempre consulta.
+const ultimaChecagem = new Map<string, number>();
+async function processar(id: string, forcar = false): Promise<Record<string, unknown> | null> {
   let { data: row } = await db.from(TABELA).select("*").eq("id", id).maybeSingle();
   if (!row) return null;
 
   const agora = Date.now();
+  const checarApify = forcar || agora - (ultimaChecagem.get(id) || 0) > 5_000;
+  if (checarApify) ultimaChecagem.set(id, agora);
+  if (ultimaChecagem.size > 2000) for (const [k, t] of ultimaChecagem) if (agora - t > 15 * 60_000) ultimaChecagem.delete(k);
   if (row.status === "collecting" && (!row.lock_at || agora - Date.parse(row.lock_at) > 120_000)) {
     row = (await mudar(row, "collecting", { status: "scraping" })) ?? row;
   }
@@ -364,7 +418,7 @@ async function processar(id: string): Promise<Record<string, unknown> | null> {
   if (row.status === "scraping") {
     const runs: Record<string, RunRef> = row.apify_runs || {};
     await Promise.all(Object.values(runs).map(async (r) => {
-      if (estado(r) !== "rodando") return;
+      if (estado(r) !== "rodando" || !checarApify) return;
       try { r.status = await statusRun(r.runId!, APIFY_TOKEN); } catch { /* tenta na próxima */ }
     }));
     const progresso: Record<string, string> = {};
