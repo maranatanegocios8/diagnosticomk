@@ -2104,24 +2104,29 @@ const PASSOS = [
     ph: "suaempresa.com.br", sem: "Não tenho site" },
   { id: "marco2", g: 1, tipo: "marco", icone: "site",
     etq: "Etapa 2 de 4 concluída",
-    titulo: () => "Vitrine digital registrada.",
-    porque: () => `Agora, ${perguntasDaEtapa(2)} perguntas de um toque sobre como os clientes chegam e o momento da empresa. É o que transforma os dados em plano de ação.`,
-    // [ícone, título, o que vamos analisar, cinza?, classe do ícone, etiqueta]
+    // quantos canais têm algo para analisar (Google sem link ainda é procurado pelo nome)
+    titulo: () => (canaisComDados() ? "Vitrine digital registrada." : "Sem vitrine digital, por enquanto."),
+    porque: () => (canaisComDados()
+      ? `Agora, ${perguntasDaEtapa(2)} perguntas de um toque sobre como os clientes chegam e o momento da empresa. É o que transforma os dados em plano de ação.`
+      : `Sem perfis para analisar, o relatório vai mostrar por onde começar. Agora, ${perguntasDaEtapa(2)} perguntas de um toque sobre como os clientes chegam e o momento da empresa.`),
+    // [ícone, título, o que acontece com o canal, cinza?, classe do ícone, etiqueta]
     itens: () => {
       const semGoogle = E.respostas.tem_google === "nao";
       return [
         ["google", "Perfil no Google",
-          semGoogle ? "sem perfil: entra no plano como oportunidade" : E.maps_url ? "nota, avaliações, fotos e posição no Maps, direto pelo link" : "achamos pelo nome e analisamos nota, avaliações e posição",
-          semGoogle, "", semGoogle ? "oportunidade" : "vamos analisar"],
+          semGoogle ? "sem perfil, nada para avaliar: vira a primeira ação do plano" : E.maps_url ? "nota, avaliações, fotos e posição no Maps, direto pelo link" : "procuramos pelo nome; se acharmos, analisamos nota e avaliações",
+          semGoogle, "", semGoogle ? "sem dados" : E.maps_url ? "vamos analisar" : "vamos procurar"],
         ["instagram", E.instagram ? `Instagram @${E.instagram}` : "Instagram",
-          E.instagram ? "frequência, Reels, engajamento, bio, link e prova" : "sem perfil: entra no plano como oportunidade",
-          !E.instagram, "ig", E.instagram ? "vamos analisar" : "oportunidade"],
+          E.instagram ? "frequência, Reels, engajamento, bio, link e prova" : "sem perfil, nada para avaliar: entra no plano como ação",
+          !E.instagram, "ig", E.instagram ? "vamos analisar" : "sem dados"],
         ["tiktok", E.tiktok ? `TikTok @${E.tiktok}` : "TikTok",
-          E.tiktok ? "frequência dos vídeos e alcance de cada um" : "sem perfil: não entra na nota",
-          !E.tiktok, "tt", E.tiktok ? "vamos analisar" : "fora da nota"],
+          E.tiktok ? "frequência dos vídeos e alcance de cada um" : "sem perfil, nada para avaliar: não pesa na nota",
+          !E.tiktok, "tt", E.tiktok ? "vamos analisar" : "sem dados"],
         ["site", E.site ? hostDe(E.site) : "Site",
-          E.site ? "até 8 páginas: celular, segurança, WhatsApp e agendamento" : "procuramos no Google e na bio e analisamos o que encontrarmos",
-          false, "", "vamos analisar"],
+          E.site ? "até 8 páginas: celular, segurança, WhatsApp e agendamento"
+            : semGoogle && !E.instagram ? "sem site, nada para avaliar: entra no plano como ação"
+            : "procuramos no Google e na bio; se não houver, entra no plano como ação",
+          !E.site, "", E.site ? "vamos analisar" : semGoogle && !E.instagram ? "sem dados" : "vamos procurar"],
       ];
     } },
   { id: "origem_clientes", g: 2, peso: 8, secao: "Como os clientes chegam", tipo: "escolha", resp: true,
@@ -2325,6 +2330,7 @@ function faiscas() {
   const cores = ["#3DDC97", "#C9B8FF", "#A98BFF", "#FFFFFF"];
   return `<span class="faiscas">${Array.from({ length: 14 }, (_, i) => `<i style="--a:${i * (360 / 14)}deg;--d:${58 + (i % 3) * 14}px;--c:${cores[i % 4]}"></i>`).join("")}</span>`;
 }
+function canaisComDados() { return [E.maps_url || E.respostas.tem_google !== "nao", E.instagram, E.tiktok, E.site].filter(Boolean).length; }
 function perguntasDaEtapa(g) { return PASSOS.filter((q) => q.g === g && q.tipo !== "marco" && !q.cond).length; }
 function htmlMarco(p, tit) {
   const pct = precisao();
