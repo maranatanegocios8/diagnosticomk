@@ -589,6 +589,11 @@ button{font-family:inherit}
 .campo-erro{animation:treme .35s}
 @keyframes treme{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
 .msg{min-height:20px;margin-top:10px;font-size:14px;color:#FFB0BF}
+.uf-lista{position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:30;margin:0;padding:6px;list-style:none;max-height:260px;overflow:auto;background:#1B1638;border:1px solid rgba(184,164,255,.35);border-radius:14px;box-shadow:0 18px 40px rgba(0,0,0,.5)}
+.uf-lista[hidden]{display:none}
+.uf-lista li{display:flex;align-items:center;gap:12px;padding:11px 12px;border-radius:10px;cursor:pointer;color:var(--t2);font-size:16px}
+.uf-lista li b{flex:none;min-width:34px;font-family:var(--mono);font-size:13px;color:var(--t1);background:rgba(255,255,255,.07);border-radius:7px;padding:3px 7px;text-align:center}
+.uf-lista li.sel,.uf-lista li:hover{background:rgba(139,92,246,.22);color:var(--t1)}
 .dica{margin-top:4px;font-size:13px;color:var(--t3);display:flex;gap:6px;align-items:center}
 .dica-n{margin-top:10px;font-size:13.5px;transition:color .25s}.dica-n b{font-weight:600;color:var(--t1)}.dica-n.ok{color:#7FE3B4}.dica-n.ok b{color:#C9F7E1}
 .chip-sem{appearance:none;cursor:pointer;margin-top:14px;font:400 14.5px var(--sans);color:var(--t2);min-height:46px;padding:0 18px;border-radius:var(--r-pill);
@@ -1535,6 +1540,58 @@ const ICONE_SEG = { Barbearia: "tesoura", "Salão de beleza": "brilho", "Estéti
 const UFS = { AC: "acre", AL: "alagoas", AP: "amapa", AM: "amazonas", BA: "bahia", CE: "ceara", DF: "distrito federal", ES: "espirito santo", GO: "goias", MA: "maranhao", MT: "mato grosso", MS: "mato grosso do sul", MG: "minas gerais", PA: "para", PB: "paraiba", PR: "parana", PE: "pernambuco", PI: "piaui", RJ: "rio de janeiro", RN: "rio grande do norte", RS: "rio grande do sul", RO: "rondonia", RR: "roraima", SC: "santa catarina", SP: "sao paulo", SE: "sergipe", TO: "tocantins" };
 const semAcento = (t) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 const titulo = (c) => c !== c.toLowerCase() ? c : c.replace(/\S+/g, (w, i) => (i && /^(de|do|da|dos|das|e)$/.test(w) ? w : w.charAt(0).toUpperCase() + w.slice(1)));
+const NOMES_UF = { AC: "Acre", AL: "Alagoas", AP: "Amapá", AM: "Amazonas", BA: "Bahia", CE: "Ceará", DF: "Distrito Federal", ES: "Espírito Santo", GO: "Goiás", MA: "Maranhão", MT: "Mato Grosso", MS: "Mato Grosso do Sul", MG: "Minas Gerais", PA: "Pará", PB: "Paraíba", PR: "Paraná", PE: "Pernambuco", PI: "Piauí", RJ: "Rio de Janeiro", RN: "Rio Grande do Norte", RS: "Rio Grande do Sul", RO: "Rondônia", RR: "Roraima", SC: "Santa Catarina", SP: "São Paulo", SE: "Sergipe", TO: "Tocantins" };
+/* autocomplete de estado: depois da cidade + separador, sugere as UFs que combinam com o que a pessoa começou a digitar */
+function sugestoesUF(valor) {
+  const t = String(valor || "").replace(/\s+/g, " ");
+  const m = t.match(/^(.*?\S)[\s,\/\-–]+(.*)$/);
+  if (!m) return null;                                     // ainda está digitando a cidade
+  const palavras = t.trim().split(/[\s,\/\-–]+/);
+  // tenta casar o final do texto (1 a 4 palavras) com UF ou nome do estado
+  for (let k = Math.min(4, palavras.length - 1); k >= 0; k--) {
+    const cauda = palavras.slice(palavras.length - k).join(" ");
+    const q = semAcento(cauda).trim();
+    const cidade = palavras.slice(0, palavras.length - k).join(" ").trim();
+    if (cidade.length < 2) continue;
+    if (k === 0 && !/[\s,\/\-–]$/.test(t)) continue;       // sem separador no fim, não há estado em curso
+    const lista = Object.keys(UFS).filter((u) => !q || u.toLowerCase().startsWith(q) || UFS[u].startsWith(q));
+    if (lista.length && (k > 0 || !q)) return { cidade, lista, q };
+  }
+  return null;
+}
+function ligarAutoUF(inp) {
+  const caixa = inp.closest(".linha-campo");
+  if (!caixa) return;
+  const ul = document.createElement("ul");
+  ul.className = "uf-lista"; ul.hidden = true; ul.setAttribute("role", "listbox"); ul.setAttribute("aria-label", "Estados");
+  caixa.appendChild(ul);
+  let itens = [], ativo = 0, ctx = null;
+  const fechar = () => { ul.hidden = true; ctx = null; };
+  const pintar = () => { [...ul.children].forEach((li, i) => li.classList.toggle("sel", i === ativo)); ul.children[ativo]?.scrollIntoView({ block: "nearest" }); };
+  const escolher = (uf) => {
+    if (!ctx) return;
+    inp.value = `${titulo(ctx.cidade)} - ${uf}`; fechar();
+    inp.dispatchEvent(new Event("input", { bubbles: true })); inp.focus();
+  };
+  const atualizar = () => {
+    const s = sugestoesUF(inp.value);
+    if (!s || (s.lista.length === 1 && s.lista[0].toLowerCase() === s.q && /[\s,\/\-–]\S+$/.test(inp.value) && normalizarCidade(inp.value))) return fechar();
+    ctx = s; itens = s.lista; ativo = 0;
+    ul.innerHTML = itens.map((u, i) => `<li role="option" data-uf="${u}"><b>${u}</b><span>${NOMES_UF[u]}</span></li>`).join("");
+    ul.hidden = false; pintar();
+  };
+  inp.addEventListener("input", atualizar);
+  inp.addEventListener("keydown", (e) => {
+    if (ul.hidden) return;
+    if (e.key === "ArrowDown") { e.preventDefault(); ativo = (ativo + 1) % itens.length; pintar(); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); ativo = (ativo - 1 + itens.length) % itens.length; pintar(); }
+    else if (e.key === "Enter" || e.key === "Tab") { e.preventDefault(); e.stopPropagation(); escolher(itens[ativo]); }
+    else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); fechar(); }
+  });
+  ul.addEventListener("mousedown", (e) => { e.preventDefault(); });          // não deixa o campo perder o foco
+  ul.addEventListener("click", (e) => { const li = e.target.closest("li[data-uf]"); if (li) escolher(li.dataset.uf); });
+  inp.addEventListener("blur", () => setTimeout(fechar, 120));
+}
 function normalizarCidade(v) {
   const t = String(v || "").replace(/\s+/g, " ").trim();
   if (t.length < 4) return null;
@@ -1564,7 +1621,7 @@ const PASSOS = [
   { id: "cidade", g: 0, peso: 7, secao: "A sua empresa", tipo: "texto",
     titulo: () => `Em que cidade fica ${nomeNeg()}?`,
     porque: "Escreva a cidade e o estado, como no exemplo. É assim que encontramos o seu Google e os concorrentes que aparecem para quem busca aí.",
-    ph: "Jundiaí - SP", max: 80, auto: "address-level2", cap: "words", normaliza: (v) => normalizarCidade(v),
+    ph: "Jundiaí - SP", max: 80, auto: "off", cap: "words", normaliza: (v) => normalizarCidade(v),
     dica: (v) => { const n = normalizarCidade(v); return n ? `Vamos buscar em: <b>${esc(n)}</b>` : "Cidade - UF, por exemplo: Jundiaí - SP"; },
     valida: (v) => v.trim().length < 2 ? "Escreva a cidade e o estado." : normalizarCidade(v) ? true : "Inclua o estado (UF), por exemplo: Jundiaí - SP." },
   { id: "marco1", g: 0, tipo: "marco", icone: "pin",
@@ -1926,6 +1983,7 @@ function ligarPasso(p) {
     i.addEventListener("input", () => { i.closest(".entrada")?.classList.remove("campo-erro"); $$("#passo .msg").forEach((m) => (m.textContent = "")); $("#alerta").textContent = ""; checarValido(); });
     i.addEventListener("focus", () => setTimeout(() => i.scrollIntoView({ block: "center", behavior: "smooth" }), 320));
   });
+  if (p.id === "cidade") ligarAutoUF($("#in-cidade"));
 }
 
 function escolher(p, b, ev) {
