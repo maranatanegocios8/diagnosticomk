@@ -44,6 +44,11 @@ th{background:#FAF9FD;font-size:12px;color:var(--t2);text-transform:uppercase;le
 .area .rot{font-size:12px;color:var(--t3);text-transform:uppercase;letter-spacing:.05em;margin-top:8px}
 .area .fazer{background:var(--roxo-bg);border-radius:10px;padding:10px 12px;margin-top:8px}
 .etica{background:#EEF6FF;border:1px solid #C9DDF7;border-radius:12px;padding:10px 14px;font-size:13.5px;margin-top:12px}
+.passos{margin:6px 0 0;padding-left:20px}
+.passos li{margin:4px 0}
+.grade{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:4px 16px}
+.acao{scroll-margin-top:12px}
+@media print{.acao{break-inside:auto}}
 @media print{form,.acoes-top,.aviso{display:none!important}body{background:#fff}main{padding:0}.area,table{border-color:#ddd}}
 </style>
 </head>
@@ -112,10 +117,30 @@ function desenhar(j) {
   </div>`;
   if (j.etica) h += `<div class="etica"><b>${esc(j.etica.profissao)} (${esc(j.etica.conselho)}):</b> recomendações seguem o ${esc(j.etica.norma)}.${j.etica.obrigatorio ? ` Obrigatório nos anúncios: ${esc(j.etica.obrigatorio)}.` : ""}</div>`;
 
+  // índice rápido do plano, depois o guia completo de cada ação
   h += `<h2>Plano de ação (${p.acoes.length} ações)</h2>
-  <table><thead><tr><th>Prazo</th><th>Ação</th><th>Por quê</th><th>Como fazer</th></tr></thead><tbody>${p.acoes.map((a) => `
-    <tr><td><span class="pill${a.prioridade === "Alta" ? " alta" : ""}">${esc(a.prazo)}</span><br><small style="color:var(--t3)">${esc(a.prioridade)}</small></td>
-    <td><b>${esc(a.titulo)}</b></td><td>${esc(a.motivo)}</td><td>${esc(a.como_fazer)}</td></tr>`).join("")}</tbody></table>`;
+  <table><thead><tr><th>#</th><th>Prazo</th><th>Ação</th><th>Por quê</th></tr></thead><tbody>${p.acoes.map((a, i) => `
+    <tr><td>${i + 1}</td><td><span class="pill${a.prioridade === "Alta" ? " alta" : ""}">${esc(a.prazo)}</span><br><small style="color:var(--t3)">${esc(a.prioridade)}</small></td>
+    <td><a href="#acao-${i + 1}" style="color:var(--tinta)"><b>${esc(a.titulo)}</b></a></td><td>${esc(a.motivo)}</td></tr>`).join("")}</tbody></table>`;
+
+  h += `<h2>Guia de execução de cada ação</h2>`;
+  p.acoes.forEach((a, i) => {
+    const gd = a.guia;
+    h += `<div class="area acao" id="acao-${i + 1}">
+      <h3><span>${i + 1}. ${esc(a.titulo)}</span><span><span class="pill${a.prioridade === "Alta" ? " alta" : ""}">${esc(a.prazo)} · ${esc(a.prioridade)}</span></span></h3>
+      <div class="rot">Por quê</div><p>${esc(a.motivo)}</p>
+      ${gd ? `
+      <div class="rot">Objetivo</div><p>${esc(gd.objetivo)}</p>
+      <div class="fazer"><div class="rot" style="margin-top:0">Passo a passo</div><ol class="passos">${gd.passos.map((x) => `<li>${esc(x)}</li>`).join("")}</ol></div>
+      <div class="grade">
+        <div><div class="rot">Meta</div><p>${esc(gd.meta)}</p></div>
+        <div><div class="rot">Tempo estimado</div><p>${esc(gd.tempo)}</p></div>
+        ${gd.ferramentas && gd.ferramentas.length ? `<div><div class="rot">Ferramentas</div><p>${gd.ferramentas.map(esc).join(" · ")}</p></div>` : ""}
+      </div>
+      ${gd.cuidados && gd.cuidados.length ? `<div class="etica" style="margin-top:10px"><b>Cuidados:</b><ul class="passos">${gd.cuidados.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>` : ""}`
+      : a.como_fazer ? `<div class="fazer"><div class="rot" style="margin-top:0">Como fazer</div><p>${esc(a.como_fazer)}</p></div>` : ""}
+    </div>`;
+  });
 
   h += `<h2>Passo a passo por área</h2>`;
   let grupoAtual = "";

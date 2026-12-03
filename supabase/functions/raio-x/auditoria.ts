@@ -2,6 +2,7 @@
 // Tudo aqui é calculado a partir dos dados da Apify e das respostas do quiz:
 // notas de 0 a 10, os textos "O que encontrei" e "O que fazer" e o plano de ação.
 // Nenhuma IA: os mesmos dados sempre geram o mesmo relatório.
+import { guiaDaAcao } from "./playbook.ts";
 
 export type Faixa = "bom" | "razoavel" | "atencao" | "ruim" | "cinza";
 export type Area = {
@@ -942,7 +943,10 @@ export function auditar(d: any, respostas: Record<string, string>, ctx: { negoci
       areas: (["google", "instagram", "site", "tiktok", "atendimento"] as Area["grupo"][]).flatMap((gr) => porGrupo(gr)).map((a) => ({
         grupo: a.grupo, nome: a.nome, nota: a.nota, rotulo: a.rotulo, encontrei: a.encontrei, como_fazer: sem(passoAPasso[a.chave] || ""),
       })),
-      acoes: plano.map(({ titulo, motivo, prioridade, prazo, area }) => ({ titulo, motivo, prioridade, prazo, area, como_fazer: sem(passoAPasso[area] || "") })),
+      // todas as ações (não só as 14 do plano do lead), cada uma com o guia completo de execução
+      acoes: acoes.sort(ordenar).filter((x, i, l) => l.findIndex((y) => y.titulo === x.titulo) === i)
+        .sort((a, b) => (ORDEM_PRAZO[a.prazo] - ORDEM_PRAZO[b.prazo]) || ordenar(a, b))
+        .map(({ titulo, motivo, prioridade, prazo, area }) => ({ titulo, motivo, prioridade, prazo, area, como_fazer: sem(passoAPasso[area] || ""), guia: guiaDaAcao(titulo, ctx, d, et) })),
     },
   };
 }
