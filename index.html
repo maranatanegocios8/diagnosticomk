@@ -1027,6 +1027,38 @@ body.relatorio .barra-acao .icone{color:#17132B;background:#fff;border:1px solid
 .toast{position:fixed;left:50%;bottom:calc(98px + var(--seguro));transform:translate(-50%,20px);opacity:0;z-index:7;background:var(--t1);color:#140F35;font-size:14px;font-weight:500;padding:10px 16px;border-radius:999px;transition:all .3s var(--ease);pointer-events:none}
 .toast.on{opacity:1;transform:translate(-50%,0)}
 
+/* ---- relatório na tela: tema escuro, igual ao resto do site. O PDF (impressão) continua claro. ---- */
+@media screen{
+  body.relatorio,#t-res{background:radial-gradient(1100px 600px at 15% -10%,rgba(124,58,237,.18),transparent 60%),#0B0A14;color:#F2EFFB}
+  .rel{--tinta:#F2EFFB;--t2:#C9C3E3;--t3:#9A94BC;--linha:rgba(255,255,255,.10);--roxo:#B79CFF;--roxo-bg:rgba(139,92,246,.12);--roxo-borda:rgba(139,92,246,.32);
+    --bom:#22C55E;--razoavel:#EAB308;--atencao:#F97316;--ruim:#EF4444;--cinza-f:#8B8AA0;background:transparent}
+  .rel-ferramentas{background:rgba(11,10,20,.82);border-bottom-color:rgba(255,255,255,.08)}
+  .rel-ferramentas b,.rel-ferramentas .icone{color:#F2EFFB}
+  .refazer:not(.refazer-a){color:#E9E2FF;background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.16)}
+  .refazer:not(.refazer-a):hover{background:rgba(255,255,255,.12)}
+  .rel-hero{box-shadow:0 0 0 1px rgba(255,255,255,.06)}
+  .rel-numeros > div{box-shadow:0 0 0 1px rgba(255,255,255,.07)}
+  .agora article{background:linear-gradient(180deg,#1B1733,#151127);border-color:rgba(139,92,246,.28)}
+  .card-a{background:linear-gradient(180deg,#1B1733,#151127);box-shadow:0 0 0 1px rgba(255,255,255,.04)}
+  .card-a .bar{background:rgba(255,255,255,.08)}
+  .agora .ent{background:rgba(255,255,255,.05)}
+  .info-c{background:linear-gradient(180deg,#1B1733,#151127)}
+  .etq{background:rgba(255,255,255,.06)}
+  .estrelas{color:rgba(255,255,255,.22)}
+  .barras-conc .tr{background:rgba(255,255,255,.08)}
+  .barras-conc .tr i{background:#6E62A3}
+  .barras-conc .voce .tr i{background:linear-gradient(90deg,#8B5CF6,#DB2777)}
+  .rel a.lk{text-decoration-color:rgba(183,156,255,.5)}
+  .faixa-cta{background:linear-gradient(160deg,#1E1640,#130E2A);border:1px solid rgba(139,92,246,.28)}
+  .fecho{box-shadow:0 0 0 1px rgba(255,255,255,.07)}
+  .rel-avisos{color:#FDE68A;background:rgba(234,179,8,.10);border-color:rgba(234,179,8,.30)}
+  body.relatorio .barra-acao{background:rgba(11,10,20,.86);border-top-color:rgba(255,255,255,.08)}
+  body.relatorio .barra-acao .icone{color:#F2EFFB;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14)}
+}
+@media screen and (min-width:900px){
+  .rel{background:linear-gradient(180deg,#130F27,#0E0B1D);box-shadow:0 0 0 1px rgba(255,255,255,.06),0 40px 90px -50px rgba(0,0,0,.7)}
+}
+
 /* telas baixas (teclado aberto): esconde o dossiê para sobrar espaço */
 @media (max-height:620px){ .dossie{display:none} .palco{padding-top:14px} }
 
