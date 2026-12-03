@@ -21,7 +21,8 @@ export type PresencaIA = { consultado: true; em: string; pergunta: string; espec
 // Custo real medido no teste de 03/12/2026 (gpt-5-mini US$ 0,046; gemini-3.5-flash-lite US$ 0,029) levou aos modelos menores abaixo.
 const IAS: { ia: string; modelo: string; motor: "native" | "exa" | null; esforco: "minimal" | "low" | null }[] = [
   // a OpenAI recusa busca na web com raciocínio "minimal": o mínimo aceito é "low"
-  { ia: "ChatGPT", modelo: "openai/gpt-4o-mini", motor: "native", esforco: null },          // em teste (antes: gpt-5-nano, US$ 0,011)
+  // gpt-4o-mini foi testado e não serve: não tem a busca na web da OpenAI (o provedor recusa web_search_options)
+  { ia: "ChatGPT", modelo: "openai/gpt-5-nano", motor: "native", esforco: "low" },
   // o 2.5-flash-lite não tem a busca nativa do Google; o 3.1-flash-lite é o mais barato da linha 3
   { ia: "Gemini", modelo: "google/gemini-3.1-flash-lite", motor: "native", esforco: "low" },
   { ia: "Perplexity", modelo: "perplexity/sonar", motor: null, esforco: "low" },
@@ -61,7 +62,7 @@ function mesmoNome(negocio: string, listado: string, segmento = ""): boolean {
 
 function analisar(texto: string, citacoes: string[], alvo: { negocio: string; segmento?: string; site?: string | null; instagram?: string | null }) {
   const linhas = texto.split(/\n+/).filter(ehItem);
-  const citados = linhas.map(nomeDaLinha).filter((n) => n.length > 1).slice(0, 8);
+  const citados = linhas.map(nomeDaLinha).filter((n) => /[A-Za-zÀ-ú]{2}/.test(n) && !/^(verifi|observa|dica|nota|importante|aten[cç])/i.test(n)).slice(0, 8);
   const host = hostDe(alvo.site || "");
   const handle = (alvo.instagram || "").replace(/^@/, "").toLowerCase();
   // a linha é da empresa se trouxer o site ou o @ dela, ou se o nome listado for o mesmo (não só uma palavra em comum)
