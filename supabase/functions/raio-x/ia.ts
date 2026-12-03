@@ -18,11 +18,12 @@ export type PresencaIA = { consultado: true; em: string; respostas: RespostaIA[]
 
 // O modelo mais barato de cada IA que faz busca na web pelo OpenRouter (preços de dezembro/2026).
 // Gemini usa a busca do próprio Google ("native"); ChatGPT e Claude usam a busca nativa de cada um; o Perplexity já busca sozinho.
-const IAS: { ia: string; modelo: string; motor: "native" | null }[] = [
-  { ia: "ChatGPT", modelo: "openai/gpt-5-mini", motor: "native" },
-  { ia: "Gemini", modelo: "google/gemini-3.5-flash-lite", motor: "native" },
-  { ia: "Perplexity", modelo: "perplexity/sonar", motor: null },
-  { ia: "Claude", modelo: "anthropic/claude-haiku-5.5", motor: "native" },
+// Custo real medido no teste de 03/12/2026 (gpt-5-mini US$ 0,046; gemini-3.5-flash-lite US$ 0,029) levou aos modelos menores abaixo.
+const IAS: { ia: string; modelo: string; motor: "native" | null; esforco: "minimal" | "low" }[] = [
+  { ia: "ChatGPT", modelo: "openai/gpt-5-nano", motor: "native", esforco: "minimal" },
+  { ia: "Gemini", modelo: "google/gemini-2.5-flash-lite", motor: "native", esforco: "low" },
+  { ia: "Perplexity", modelo: "perplexity/sonar", motor: null, esforco: "low" },
+  { ia: "Claude", modelo: "anthropic/claude-haiku-5.5", motor: "native", esforco: "low" },
 ];
 
 const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
@@ -80,7 +81,7 @@ async function perguntar(cfg: typeof IAS[number], pergunta: string, alvo: { nego
     model: cfg.modelo,
     messages: [{ role: "user", content: pergunta }],
     max_tokens: 1500,                                      // modelos que raciocinam gastam parte disso antes de responder
-    reasoning: { effort: "low" },                          // raciocínio curto: mais barato e sobra espaço para a resposta
+    reasoning: { effort: cfg.esforco },                    // raciocínio curto: mais barato e sobra espaço para a resposta
     web_search_options: { search_context_size: "low" },   // contexto de busca menor = busca mais barata
     usage: { include: true },                              // o OpenRouter devolve o custo real da chamada
   };
