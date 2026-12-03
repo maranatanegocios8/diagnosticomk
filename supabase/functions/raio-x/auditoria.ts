@@ -91,6 +91,7 @@ export const ROTULOS_RESPOSTAS: Record<string, Record<string, string>> = {
   mede_resultados: { sim: "Acompanha", mais_ou_menos: "Tem uma ideia", nao: "Não sabe" },
   tempo_resposta: { "5min": "Até 5 minutos", "1h": "Até 1 hora", mesmo_dia: "No mesmo dia", demora: "Às vezes demora mais" },
   investimento: { nada: "Nada por enquanto", impulsiono: "Só impulsiona posts", ate_500: "Até R$ 500", "500_2000": "R$ 500 a R$ 2 mil", mais_2000: "Mais de R$ 2 mil" },
+  disposto_investir: { nao: "Por enquanto, não", ate_300: "Sim, até R$ 300/mês", "300_1000": "Sim, R$ 300 a 1 mil/mês", "1000_mais": "Sim, mais de R$ 1 mil/mês", depende: "Depende do retorno" },
   faturamento: { ate_10k: "Até R$ 10 mil", "10_30k": "R$ 10 a 30 mil", "30_100k": "R$ 30 a 100 mil", "100k_mais": "Acima de R$ 100 mil" },
   objetivo: { clientes: "Mais clientes novos", ticket: "Vender mais para cada cliente", fidelizar: "Cliente voltando mais vezes", organizar: "Atendimento organizado", marca: "Uma marca mais profissional" },
 };

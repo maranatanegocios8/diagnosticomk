@@ -580,6 +580,7 @@ async function montar(row: any, runs: Record<string, RunRef>) {
       resp("anuncios") ? { grupo: "Clientes e momento", rotulo: "Anúncios", valor: resp("anuncios")! } : null,
       resp("mede_resultados") ? { grupo: "Clientes e momento", rotulo: "Mede os resultados", valor: resp("mede_resultados")! } : null,
       resp("investimento") ? { grupo: "Clientes e momento", rotulo: "Investimento em marketing", valor: resp("investimento")! } : null,
+      resp("disposto_investir") ? { grupo: "Clientes e momento", rotulo: "Disposto a investir", valor: resp("disposto_investir")! } : null,
       resp("faturamento") ? { grupo: "Clientes e momento", rotulo: "Faturamento mensal", valor: resp("faturamento")! } : null,
       resp("objetivo") ? { grupo: "Clientes e momento", rotulo: "Objetivo em 90 dias", valor: resp("objetivo")! } : null,
       rr.desafio ? { grupo: "Clientes e momento", rotulo: "Maior desafio", valor: rr.desafio } : null,

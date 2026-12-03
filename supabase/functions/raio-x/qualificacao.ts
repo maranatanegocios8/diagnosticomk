@@ -26,6 +26,13 @@ export function qualificar(resp: Record<string, string>, nota: number, dados: an
   pontos += f[0]; motivos.push(f[1]);
   const i = INVESTIMENTO[resp.investimento];
   if (i) { pontos += i[0]; motivos.push(i[1]); }
+  // quem não investe nada mas quer começar: a disposição também conta para a equipe saber por quem começar
+  const DISPOSTO: Record<string, [number, string]> = {
+    ate_300: [1, "quer começar a investir até R$ 300/mês"], "300_1000": [2, "quer começar a investir R$ 300 a 1 mil/mês"],
+    "1000_mais": [3, "quer começar a investir mais de R$ 1 mil/mês"], depende: [1, "investiria se vir retorno"], nao: [0, "não quer investir por enquanto"],
+  };
+  const dp = resp.investimento === "nada" ? DISPOSTO[resp.disposto_investir] : undefined;
+  if (dp) { pontos += dp[0]; motivos.push(dp[1]); }
 
   if (resp.objetivo === "clientes" || resp.objetivo === "ticket") { pontos += 1; motivos.push(resp.objetivo === "clientes" ? "quer mais clientes novos em 90 dias" : "quer vender mais por cliente em 90 dias"); }
   if (nota < 6) { pontos += 1; motivos.push(`nota ${String(nota).replace(".", ",")}: muita coisa para ajustar`); }
@@ -38,6 +45,6 @@ export function qualificar(resp: Record<string, string>, nota: number, dados: an
 
   // sem verba e sem faturamento, não passa de morno
   let temperatura: Temperatura = pontos >= 7 ? "quente" : pontos >= 4 ? "morno" : "frio";
-  if (temperatura === "quente" && resp.faturamento === "ate_10k" && (resp.investimento === "nada" || !resp.investimento)) temperatura = "morno";
+  if (temperatura === "quente" && resp.faturamento === "ate_10k" && (resp.investimento === "nada" || !resp.investimento) && !["300_1000", "1000_mais"].includes(resp.disposto_investir)) temperatura = "morno";
   return { pontos, temperatura, motivos };
 }

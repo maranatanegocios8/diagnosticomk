@@ -2218,6 +2218,11 @@ const PASSOS = [
     titulo: () => "Quanto a empresa investe em marketing por mês?",
     porque: "Somando anúncios, impulsionamentos e agência. O plano vai caber nesse valor.",
     ops: [["nada", "Nada por enquanto"], ["impulsiono", "Só impulsiono posts às vezes"], ["ate_500", "Até R$ 500"], ["500_2000", "De R$ 500 a R$ 2 mil"], ["mais_2000", "Mais de R$ 2 mil"]] },
+  // só para quem não investe nada: se está disposto a começar e com quanto (peso 0: não muda a precisão de quem não vê a pergunta)
+  { id: "disposto_investir", g: 2, peso: 0, secao: "Como os clientes chegam", tipo: "escolha", resp: true, cond: () => E.respostas.investimento === "nada",
+    titulo: () => "Você estaria disposto a começar a investir?",
+    porque: "Sem compromisso: é só para o plano sugerir o que cabe no seu momento.",
+    ops: [["nao", "Por enquanto, não"], ["ate_300", "Sim, até R$ 300 por mês"], ["300_1000", "Sim, de R$ 300 a R$ 1 mil"], ["1000_mais", "Sim, mais de R$ 1 mil"], ["depende", "Depende do retorno"]] },
   { id: "tempo_resposta", g: 2, peso: 8, secao: "Como você atende", tipo: "escolha", resp: true,
     titulo: () => "Em quanto tempo você responde uma mensagem nova?",
     porque: "O cliente chama dois ou três lugares e fecha com quem responde primeiro.",
@@ -2732,7 +2737,8 @@ async function enviar() {
   const corpo = {
     negocio: E.negocio, segmento: segAtual(),
     cidade: E.cidade, instagram: E.instagram || "", tiktok: E.tiktok || "", site: E.site || "", maps_url: E.maps_url || "",
-    respostas: { ...E.respostas },
+    // a disposição a investir só vale para quem marcou "Nada por enquanto" (se mudou a resposta, não vai)
+    respostas: Object.fromEntries(Object.entries(E.respostas).filter(([k]) => k !== "disposto_investir" || E.respostas.investimento === "nada")),
     nome: E.nome, whatsapp: E.whatsapp, email: E.email, consentimento: E.consentimento, empresa_url: E.hp, utm: utm(),
     pagina: location.protocol === "https:" ? location.origin + location.pathname : "",
   };
