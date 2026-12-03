@@ -5,77 +5,189 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow, noarchive">
 <meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#0B0A14">
 <title>Plano interno · Diagnóstico MK</title>
 <link rel="icon" type="image/png" sizes="48x48" href="favicon.png">
 <!-- USO INTERNO DA MARANATA. Não linkar em nenhuma página pública.
-     Abre o plano de ação completo (passo a passo de cada área) de um diagnóstico, a partir do ID e da chave da equipe. -->
+     Abre o plano de ação completo (guia de cada ação e passo a passo por área) de um diagnóstico, pelo código e a chave da equipe. -->
 <style>
-:root{--tinta:#17132B;--t2:#55516B;--t3:#8A86A0;--linha:#E4E1EE;--fundo:#F4F2FA;--roxo:#6D3AED;--roxo-bg:#F3EFFF;--bom:#16A34A;--razoavel:#CA8A04;--atencao:#EA580C;--ruim:#DC2626;--cinza:#9CA3AF}
+:root{
+  --fundo:#0B0A14;--fundo-2:#110F1F;--card:#17142A;--card-2:#1D1934;--linha:rgba(255,255,255,.08);--linha-2:rgba(255,255,255,.14);
+  --t1:#F2EFFB;--t2:#B9B3D6;--t3:#7E78A0;--roxo:#8B5CF6;--roxo-2:#C9B8FF;--roxo-bg:rgba(139,92,246,.14);--mint:#3DDC97;
+  --bom:#22C55E;--razoavel:#EAB308;--atencao:#F97316;--ruim:#EF4444;--cinza:#6B7280;--azul-bg:rgba(96,165,250,.10);--azul-borda:rgba(96,165,250,.28);
+  --raio:16px;
+}
 *{box-sizing:border-box}
-body{margin:0;background:var(--fundo);color:var(--tinta);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-main{max-width:880px;margin:0 auto;padding:24px 16px 60px}
-h1{font-size:22px;margin:0 0 4px}
-h2{font-size:17px;margin:28px 0 10px}
-.sub{color:var(--t2);margin:0 0 18px}
-.caixa{background:#fff;border:1px solid var(--linha);border-radius:14px;padding:16px}
-form.caixa{display:grid;gap:10px}
-label{font-size:13px;color:var(--t2);display:grid;gap:4px}
-input{font:inherit;padding:10px 12px;border:1px solid var(--linha);border-radius:10px;width:100%}
-.linha{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+html{scroll-behavior:smooth}
+body{margin:0;background:radial-gradient(1200px 600px at 10% -10%,rgba(139,92,246,.16),transparent 60%),var(--fundo);color:var(--t1);
+  font:15px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;min-height:100vh}
+a{color:var(--roxo-2)}
 button{font:600 14px system-ui,sans-serif;border:0;border-radius:999px;padding:10px 18px;cursor:pointer;background:var(--roxo);color:#fff}
-button.fio{background:#fff;color:var(--roxo);border:1px solid #D9D2F3}
-.lembrar{display:flex;gap:6px;align-items:center;font-size:13px;color:var(--t2)}
-.lembrar input{width:auto}
-#msg{color:var(--ruim);font-size:14px;min-height:1em}
-.aviso{background:#FFF7E6;border:1px solid #F5D9A8;color:#7A5200;border-radius:12px;padding:10px 14px;font-size:13.5px;margin-bottom:14px}
-.topo{display:grid;grid-template-columns:auto 1fr;gap:16px;align-items:center}
-.nota{width:84px;height:84px;border-radius:50%;border:7px solid var(--cor,#999);display:grid;place-items:center;font:800 26px system-ui,sans-serif}
-.meta{color:var(--t2);font-size:13.5px}
-.meta b{color:var(--tinta)}
-table{width:100%;border-collapse:collapse;background:#fff;border:1px solid var(--linha);border-radius:14px;overflow:hidden}
-th,td{text-align:left;vertical-align:top;padding:10px 12px;border-bottom:1px solid var(--linha);font-size:14px}
-th{background:#FAF9FD;font-size:12px;color:var(--t2);text-transform:uppercase;letter-spacing:.04em}
-.pill{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--roxo-bg);color:var(--roxo);white-space:nowrap}
-.pill.alta{background:#FDECEC;color:var(--ruim)}
-.area{background:#fff;border:1px solid var(--linha);border-radius:14px;padding:14px 16px;margin-bottom:10px;break-inside:avoid}
-.area h3{margin:0 0 6px;font-size:15.5px;display:flex;justify-content:space-between;gap:10px}
-.area .n{font-weight:800}
-.area p{margin:6px 0 0}
-.area .rot{font-size:12px;color:var(--t3);text-transform:uppercase;letter-spacing:.05em;margin-top:8px}
-.area .fazer{background:var(--roxo-bg);border-radius:10px;padding:10px 12px;margin-top:8px}
-.etica{background:#EEF6FF;border:1px solid #C9DDF7;border-radius:12px;padding:10px 14px;font-size:13.5px;margin-top:12px}
-.passos{margin:6px 0 0;padding-left:20px}
-.passos li{margin:4px 0}
-.grade{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:4px 16px}
-.acao{scroll-margin-top:12px}
-@media print{.acao{break-inside:auto}}
-@media print{form,.acoes-top,.aviso{display:none!important}body{background:#fff}main{padding:0}.area,table{border-color:#ddd}}
+button.fio{background:transparent;color:var(--t1);border:1px solid var(--linha-2)}
+button.fio:hover{background:rgba(255,255,255,.06)}
+button.mini{padding:6px 12px;font-size:12.5px}
+input{font:inherit;color:var(--t1);background:var(--fundo-2);padding:11px 13px;border:1px solid var(--linha-2);border-radius:12px;width:100%;outline:0}
+input:focus{border-color:var(--roxo)}
+.mono{font-family:ui-monospace,"IBM Plex Mono",Consolas,monospace;letter-spacing:.04em}
+.rot{font-size:11.5px;color:var(--t3);text-transform:uppercase;letter-spacing:.08em;font-weight:600}
+
+/* --------- barra fixa --------- */
+.barra{position:sticky;top:0;z-index:20;background:rgba(11,10,20,.82);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--linha)}
+.barra-in{max-width:1180px;margin:0 auto;padding:10px 16px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.barra .marca{display:flex;align-items:center;gap:8px;font-weight:700}
+.barra .marca img{width:24px;height:24px;border-radius:6px}
+.barra .marca small{font-weight:500;color:var(--t3);margin-left:4px}
+.barra form{display:flex;gap:8px;margin-left:auto;align-items:center;flex-wrap:wrap}
+.barra form input{width:170px;padding:8px 11px;border-radius:10px}
+.barra form input#chave{width:150px}
+.barra .lembrar{display:flex;gap:6px;align-items:center;font-size:12.5px;color:var(--t2)}
+.barra .lembrar input{width:auto}
+#msg{max-width:1180px;margin:10px auto 0;padding:0 16px;color:#FCA5A5;font-size:14px;min-height:0}
+
+/* --------- layout --------- */
+.wrap{max-width:1180px;margin:0 auto;padding:22px 16px 80px;display:grid;grid-template-columns:220px 1fr;gap:28px;align-items:start}
+.lado{position:sticky;top:76px;display:grid;gap:6px}
+.lado a{display:flex;justify-content:space-between;gap:8px;text-decoration:none;color:var(--t2);padding:8px 12px;border-radius:10px;font-size:14px}
+.lado a:hover{background:rgba(255,255,255,.05);color:var(--t1)}
+.lado a b{font-weight:600;color:var(--t3);font-size:12px}
+.lado .sep{height:1px;background:var(--linha);margin:6px 0}
+.conteudo{min-width:0;display:grid;gap:22px}
+section{scroll-margin-top:80px}
+h2{font-size:18px;margin:0 0 12px;display:flex;align-items:center;gap:10px}
+h2 .cont{font-size:12px;font-weight:600;color:var(--t3);background:rgba(255,255,255,.06);border-radius:999px;padding:2px 9px}
+.card{background:linear-gradient(180deg,var(--card-2),var(--card));border:1px solid var(--linha);border-radius:var(--raio);padding:18px}
+.vazio{color:var(--t3);text-align:center;padding:60px 16px}
+.vazio b{color:var(--t1);display:block;font-size:18px;margin-bottom:6px}
+
+/* --------- cabeçalho do diagnóstico --------- */
+.cab{display:grid;grid-template-columns:auto 1fr;gap:20px;align-items:center}
+.anel{--p:0;--cor:#999;width:112px;height:112px;border-radius:50%;display:grid;place-items:center;
+  background:conic-gradient(var(--cor) calc(var(--p)*1%),rgba(255,255,255,.07) 0)}
+.anel>div{width:90px;height:90px;border-radius:50%;background:var(--card);display:grid;place-items:center;text-align:center}
+.anel b{font-size:28px;line-height:1}
+.anel small{display:block;color:var(--t3);font-size:11px;margin-top:2px}
+.cab h1{margin:0;font-size:24px;line-height:1.2}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chip{font-size:12.5px;color:var(--t2);background:rgba(255,255,255,.05);border:1px solid var(--linha);border-radius:999px;padding:3px 10px}
+.chip b{color:var(--t1);font-weight:600}
+.veredito{margin-top:12px;color:var(--t2)}
+.veredito b{color:var(--t1)}
+.acoes-top{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+
+/* --------- números --------- */
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.kpi{background:var(--card);border:1px solid var(--linha);border-radius:14px;padding:12px 14px}
+.kpi b{display:block;font-size:24px;line-height:1.1}
+.kpi span{font-size:12.5px;color:var(--t3)}
+
+.aviso{background:rgba(234,179,8,.08);border:1px solid rgba(234,179,8,.28);color:#FDE68A;border-radius:12px;padding:10px 14px;font-size:13.5px}
+.etica{background:var(--azul-bg);border:1px solid var(--azul-borda);border-radius:12px;padding:12px 14px;font-size:13.5px;color:#CFE3FF}
+.etica b{color:#fff}
+
+/* --------- notas por área --------- */
+.areas-res{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px}
+.ar{display:flex;justify-content:space-between;gap:8px;align-items:center;background:var(--card);border:1px solid var(--linha);border-radius:12px;padding:9px 12px;font-size:13.5px;text-decoration:none;color:var(--t1)}
+.ar:hover{border-color:var(--linha-2)}
+.ar .g{color:var(--t3);font-size:11.5px;display:block}
+.nt{font-weight:800;font-size:14px;padding:2px 8px;border-radius:8px;background:color-mix(in srgb,var(--c) 18%,transparent);color:var(--c);white-space:nowrap}
+
+/* --------- plano por prazo --------- */
+.prazo{margin-top:6px}
+.prazo>h3{font-size:13px;color:var(--t2);margin:16px 0 8px;display:flex;align-items:center;gap:8px;text-transform:uppercase;letter-spacing:.08em}
+.prazo>h3::after{content:"";flex:1;height:1px;background:var(--linha)}
+details.acao{background:linear-gradient(180deg,var(--card-2),var(--card));border:1px solid var(--linha);border-radius:14px;margin-bottom:8px;overflow:hidden}
+details.acao[open]{border-color:rgba(139,92,246,.35)}
+details.acao>summary{list-style:none;cursor:pointer;padding:13px 16px;display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center}
+details.acao>summary::-webkit-details-marker{display:none}
+.num{width:28px;height:28px;border-radius:9px;display:grid;place-items:center;font-weight:700;font-size:13px;background:var(--roxo-bg);color:var(--roxo-2)}
+.tit b{display:block;font-size:15px}
+.tit small{color:var(--t3);font-size:12.5px}
+.tags{display:flex;gap:6px;align-items:center}
+.pill{font-size:11.5px;font-weight:700;padding:3px 9px;border-radius:999px;background:rgba(255,255,255,.06);color:var(--t2);white-space:nowrap}
+.pill.alta{background:rgba(239,68,68,.14);color:#FCA5A5}
+.prog{font-size:11.5px;color:var(--mint);white-space:nowrap}
+.seta{transition:transform .2s;color:var(--t3)}
+details[open] .seta{transform:rotate(90deg)}
+.corpo{padding:0 16px 16px 56px;display:grid;gap:12px}
+.corpo p{margin:4px 0 0;color:var(--t2)}
+.passos{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:6px;counter-reset:p}
+.passos li{counter-increment:p;display:grid;grid-template-columns:auto auto 1fr;gap:10px;align-items:start;background:rgba(255,255,255,.03);border:1px solid var(--linha);border-radius:10px;padding:9px 11px;color:var(--t1)}
+.passos li::before{content:counter(p);font-weight:700;color:var(--roxo-2);min-width:16px}
+.passos li input{width:16px;height:16px;margin-top:3px;accent-color:var(--mint)}
+.passos li.feito span{color:var(--t3);text-decoration:line-through}
+.grade{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.box{background:rgba(255,255,255,.03);border:1px solid var(--linha);border-radius:10px;padding:10px 12px}
+.box p{color:var(--t1)}
+.cuidados{background:var(--azul-bg);border:1px solid var(--azul-borda);border-radius:10px;padding:10px 12px}
+.cuidados ul{margin:6px 0 0;padding-left:18px;color:#CFE3FF}
+
+/* --------- passo a passo por área --------- */
+.grupo{margin-top:4px}
+.grupo>h3{font-size:13px;color:var(--t2);margin:16px 0 8px;text-transform:uppercase;letter-spacing:.08em}
+.area{background:var(--card);border:1px solid var(--linha);border-radius:14px;padding:14px 16px;margin-bottom:8px;scroll-margin-top:80px}
+.area .topo-a{display:flex;justify-content:space-between;gap:10px;align-items:center}
+.area .topo-a b{font-size:15px}
+.duas{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.duas .box p{color:var(--t2)}
+.duas .box.fazer{background:var(--roxo-bg);border-color:rgba(139,92,246,.3)}
+.duas .box.fazer p{color:var(--t1)}
+
+@media (max-width:900px){
+  .wrap{grid-template-columns:1fr}
+  .lado{position:static;display:flex;overflow-x:auto;gap:4px;padding-bottom:4px}
+  .lado a{white-space:nowrap;background:rgba(255,255,255,.04)}
+  .lado .sep{display:none}
+  .kpis{grid-template-columns:repeat(2,1fr)}
+  .grade,.duas{grid-template-columns:1fr}
+  .corpo{padding-left:16px}
+  .barra form{margin-left:0;width:100%}
+  .barra form input,.barra form input#chave{flex:1;width:auto;min-width:120px}
+}
+@media (max-width:520px){ .cab{grid-template-columns:1fr} .tags .pill:not(.alta){display:none} }
+
+/* --------- impressão: claro, tudo aberto --------- */
+@media print{
+  :root{--t1:#17132B;--t2:#45405E;--t3:#77738F;--linha:#E4E1EE;--linha-2:#D9D5E8;--card:#fff;--card-2:#fff;--roxo-bg:#F3EFFF;--roxo-2:#6D3AED;--azul-bg:#EEF6FF;--azul-borda:#C9DDF7}
+  body{background:#fff;color:#17132B}
+  .barra,.lado,.acoes-top,.aviso,#msg,.prog,.seta,.passos li input{display:none!important}
+  .wrap{display:block;padding:0}
+  .card,details.acao,.area,.kpi,.box{box-shadow:none;break-inside:avoid}
+  details.acao>summary{padding:10px 12px}
+  .corpo{padding:0 12px 12px}
+  .etica,.cuidados ul{color:#17132B}
+  .anel>div{background:#fff}
+}
 </style>
 </head>
 <body>
-<main>
-  <h1>Plano de ação completo</h1>
-  <p class="sub">Uso interno da Maranata. Cole o código que o cliente mandou no WhatsApp ou que aparece no PDF dele.</p>
-
-  <form class="caixa" id="f" autocomplete="off">
-    <label>Código do diagnóstico<input id="id" placeholder="D9288B91 (ou o ID completo)" spellcheck="false"></label>
-    <label>Chave da equipe<input id="chave" type="password" spellcheck="false"></label>
-    <div class="linha">
+<header class="barra">
+  <div class="barra-in">
+    <div class="marca"><img src="favicon.png" alt="">Diagnóstico MK<small>plano interno</small></div>
+    <form id="f" autocomplete="off">
+      <input id="id" class="mono" placeholder="Código (ex.: D9288B91)" spellcheck="false" aria-label="Código do diagnóstico">
+      <input id="chave" type="password" placeholder="Chave da equipe" spellcheck="false" aria-label="Chave da equipe">
+      <span class="lembrar"><input type="checkbox" id="lembrar"><label for="lembrar">lembrar</label></span>
       <button type="submit">Abrir plano</button>
-      <span class="lembrar"><input type="checkbox" id="lembrar"><label for="lembrar" style="display:inline">Lembrar a chave nesta aba</label></span>
-    </div>
-    <div id="msg" role="alert"></div>
-  </form>
+    </form>
+  </div>
+</header>
+<div id="msg" role="alert"></div>
 
-  <div id="saida"></div>
-</main>
+<div id="saida">
+  <div class="vazio"><b>Plano de ação completo</b>Uso interno da Maranata. Cole o código que o cliente mandou no WhatsApp (ou que aparece no PDF dele) e a chave da equipe.</div>
+</div>
+
 <script>
 const API_URL = "https://bbsxehjrfoxbfvhtlvbo.supabase.co/functions/v1/raio-x";
-const COR = { "Bom": "#16A34A", "Razoável": "#CA8A04", "Atenção": "#EA580C", "Ruim": "#DC2626", "Não analisado": "#9CA3AF" };
-const GRUPO = { google: "Google", instagram: "Instagram", site: "Site e conexão entre os canais", tiktok: "TikTok", atendimento: "Atendimento" };
-const $ = (s) => document.querySelector(s);
+const COR = { "Bom": "#22C55E", "Razoável": "#EAB308", "Atenção": "#F97316", "Ruim": "#EF4444", "Não analisado": "#6B7280" };
+const GRUPO = { google: "Google", instagram: "Instagram", site: "Site e conexão", tiktok: "TikTok", atendimento: "Atendimento" };
+const PRAZOS = ["Hoje", "Esta semana", "7 dias", "15 dias", "Mensal"];
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const nota = (n) => (n === null || n === undefined ? "–" : Number(n).toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 }));
+const slug = (s) => String(s).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+const guardar = (k, v) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} };
+const ler = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
 
 // a chave fica só nesta aba (sessionStorage), e só se a pessoa pedir
 try { const k = sessionStorage.getItem("mk_chave"); if (k) { $("#chave").value = k; $("#lembrar").checked = true; } } catch {}
@@ -90,68 +202,134 @@ $("#f").addEventListener("submit", async (ev) => {
   if (!id) return ($("#msg").textContent = "Cole o código de 8 caracteres (ex.: D9288B91) ou o ID completo.");
   if (!chave) return ($("#msg").textContent = "Informe a chave da equipe.");
   try { if ($("#lembrar").checked) sessionStorage.setItem("mk_chave", chave); else sessionStorage.removeItem("mk_chave"); } catch {}
-  $("#saida").innerHTML = '<p class="sub">Carregando…</p>';
+  $("#saida").innerHTML = '<div class="vazio">Carregando…</div>';
   try {
     const r = await fetch(`${API_URL}?interno=${encodeURIComponent(id)}`, { headers: { "x-chave-interna": chave }, cache: "no-store" });
     const j = await r.json();
-    if (!r.ok) { $("#saida").innerHTML = ""; $("#msg").textContent = j.erro || "Não foi possível abrir."; return; }
+    if (!r.ok) { $("#saida").innerHTML = '<div class="vazio">Nada para mostrar.</div>'; $("#msg").textContent = j.erro || "Não foi possível abrir."; return; }
+    history.replaceState(null, "", `?id=${encodeURIComponent(j.codigo)}`);
     desenhar(j);
-  } catch { $("#saida").innerHTML = ""; $("#msg").textContent = "Falha de conexão. Tente de novo."; }
+  } catch { $("#saida").innerHTML = '<div class="vazio">Nada para mostrar.</div>'; $("#msg").textContent = "Falha de conexão. Tente de novo."; }
 });
+if (idUrl && $("#chave").value) $("#f").requestSubmit();
 
 function desenhar(j) {
   const p = j.plano_interno || { areas: [], acoes: [] };
   const e = j.empresa || {}, l = j.lead || {};
-  const data = j.criado_em ? new Date(j.criado_em).toLocaleString("pt-BR") : "";
-  let h = `<div class="aviso">Documento interno. Não envie ao lead sem combinar: o passo a passo é o que se mostra na reunião ou o que a equipe executa.</div>
-  <div class="linha acoes-top" style="margin-bottom:12px"><button type="button" onclick="window.print()">Imprimir / salvar PDF</button>${j.link_relatorio ? `<button type="button" class="fio" onclick="navigator.clipboard.writeText('${esc(j.link_relatorio)}').then(()=>this.textContent='Link copiado')">Copiar link do relatório do cliente</button>` : ""}</div>
-  <div class="caixa topo">
-    <div class="nota" style="--cor:${COR[j.rotulo] || "#999"}">${nota(j.nota)}</div>
-    <div>
-      <h1 style="margin:0">${esc(e.negocio)}</h1>
-      <div class="meta">${esc(e.segmento)} · ${esc(e.cidade)} · código <b>${esc(j.codigo)}</b> · ${esc(data)}</div>
-      <div class="meta">Lead: <b>${esc(l.nome)}</b> · WhatsApp ${esc(l.whatsapp)} · ${esc(l.email)}</div>
-      <div class="meta">${[e.instagram && "Instagram @" + e.instagram, e.tiktok && "TikTok @" + e.tiktok, e.site].filter(Boolean).map(esc).join(" · ")}</div>
-      <p style="margin:8px 0 0"><b>${esc(j.veredito)}</b><br>${esc(j.resumo)}</p>
-    </div>
-  </div>`;
-  if (j.etica) h += `<div class="etica"><b>${esc(j.etica.profissao)} (${esc(j.etica.conselho)}):</b> recomendações seguem o ${esc(j.etica.norma)}.${j.etica.obrigatorio ? ` Obrigatório nos anúncios: ${esc(j.etica.obrigatorio)}.` : ""}</div>`;
+  const data = j.criado_em ? new Date(j.criado_em).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) : "";
+  const acoes = p.acoes.map((a, i) => ({ ...a, n: i + 1 }));
+  const altas = acoes.filter((a) => a.prioridade === "Alta").length;
+  const porPrazo = PRAZOS.map((pz) => [pz, acoes.filter((a) => a.prazo === pz)]).filter(([, l]) => l.length);
+  const grupos = [...new Set(p.areas.map((a) => a.grupo))];
+  const chaveFeito = (n, k) => `mk_feito_${j.codigo}_${n}_${k}`;
 
-  // índice rápido do plano, depois o guia completo de cada ação
-  h += `<h2>Plano de ação (${p.acoes.length} ações)</h2>
-  <table><thead><tr><th>#</th><th>Prazo</th><th>Ação</th><th>Por quê</th></tr></thead><tbody>${p.acoes.map((a, i) => `
-    <tr><td>${i + 1}</td><td><span class="pill${a.prioridade === "Alta" ? " alta" : ""}">${esc(a.prazo)}</span><br><small style="color:var(--t3)">${esc(a.prioridade)}</small></td>
-    <td><a href="#acao-${i + 1}" style="color:var(--tinta)"><b>${esc(a.titulo)}</b></a></td><td>${esc(a.motivo)}</td></tr>`).join("")}</tbody></table>`;
+  // ---- navegação lateral
+  let nav = `<a href="#resumo">Resumo</a><a href="#areas">Notas por área <b>${p.areas.length}</b></a><div class="sep"></div><div class="rot" style="padding:4px 12px">Plano por prazo</div>`;
+  for (const [pz, l] of porPrazo) nav += `<a href="#prazo-${slug(pz)}">${esc(pz)} <b>${l.length}</b></a>`;
+  nav += `<div class="sep"></div><div class="rot" style="padding:4px 12px">Passo a passo</div>`;
+  for (const g of grupos) nav += `<a href="#grupo-${g}">${esc(GRUPO[g] || g)} <b>${p.areas.filter((a) => a.grupo === g).length}</b></a>`;
 
-  h += `<h2>Guia de execução de cada ação</h2>`;
-  p.acoes.forEach((a, i) => {
-    const gd = a.guia;
-    h += `<div class="area acao" id="acao-${i + 1}">
-      <h3><span>${i + 1}. ${esc(a.titulo)}</span><span><span class="pill${a.prioridade === "Alta" ? " alta" : ""}">${esc(a.prazo)} · ${esc(a.prioridade)}</span></span></h3>
-      <div class="rot">Por quê</div><p>${esc(a.motivo)}</p>
-      ${gd ? `
-      <div class="rot">Objetivo</div><p>${esc(gd.objetivo)}</p>
-      <div class="fazer"><div class="rot" style="margin-top:0">Passo a passo</div><ol class="passos">${gd.passos.map((x) => `<li>${esc(x)}</li>`).join("")}</ol></div>
-      <div class="grade">
-        <div><div class="rot">Meta</div><p>${esc(gd.meta)}</p></div>
-        <div><div class="rot">Tempo estimado</div><p>${esc(gd.tempo)}</p></div>
-        ${gd.ferramentas && gd.ferramentas.length ? `<div><div class="rot">Ferramentas</div><p>${gd.ferramentas.map(esc).join(" · ")}</p></div>` : ""}
+  // ---- resumo
+  let h = `<section id="resumo" class="card">
+    <div class="cab">
+      <div class="anel" style="--p:${Math.max(0, Math.min(100, Number(j.nota) * 10))};--cor:${COR[j.rotulo] || "#999"}"><div><div><b>${nota(j.nota)}</b><small>de 10</small></div></div></div>
+      <div>
+        <div class="rot">Diagnóstico · código <span class="mono" style="color:var(--t1)">${esc(j.codigo)}</span> · ${esc(data)}</div>
+        <h1>${esc(e.negocio)}</h1>
+        <div class="chips">
+          <span class="chip">${esc(e.segmento)}</span><span class="chip">${esc(e.cidade)}</span>
+          ${e.instagram ? `<span class="chip">Instagram @${esc(e.instagram)}</span>` : ""}${e.tiktok ? `<span class="chip">TikTok @${esc(e.tiktok)}</span>` : ""}${e.site ? `<span class="chip">${esc(String(e.site).replace(/^https?:\/\//, ""))}</span>` : ""}
+        </div>
+        <div class="chips"><span class="chip">Lead: <b>${esc(l.nome)}</b></span><span class="chip">WhatsApp <b>${esc(l.whatsapp)}</b></span><span class="chip">${esc(l.email)}</span></div>
       </div>
-      ${gd.cuidados && gd.cuidados.length ? `<div class="etica" style="margin-top:10px"><b>Cuidados:</b><ul class="passos">${gd.cuidados.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>` : ""}`
-      : a.como_fazer ? `<div class="fazer"><div class="rot" style="margin-top:0">Como fazer</div><p>${esc(a.como_fazer)}</p></div>` : ""}
-    </div>`;
-  });
+    </div>
+    <p class="veredito"><b>${esc(j.veredito)}.</b> ${esc(j.resumo)}</p>
+    <div class="acoes-top">
+      <button type="button" onclick="window.print()">Imprimir / salvar PDF</button>
+      ${j.link_relatorio ? `<button type="button" class="fio" id="copiar">Copiar link do relatório do cliente</button>` : ""}
+      <button type="button" class="fio" id="abrir-tudo">Abrir todas as ações</button>
+      <button type="button" class="fio" id="fechar-tudo">Fechar todas</button>
+    </div>
+  </section>
+  <div class="aviso">Documento interno. Não envie ao lead sem combinar: o guia é o que se mostra na reunião ou o que a equipe executa.</div>
+  ${j.etica ? `<div class="etica"><b>${esc(j.etica.profissao)} (${esc(j.etica.conselho)})</b>: as recomendações seguem o ${esc(j.etica.norma)}.${j.etica.obrigatorio ? ` <b>Obrigatório nos anúncios:</b> ${esc(j.etica.obrigatorio)}.` : ""}</div>` : ""}
+  <div class="kpis">
+    <div class="kpi"><b>${acoes.length}</b><span>ações no plano</span></div>
+    <div class="kpi"><b style="color:#FCA5A5">${altas}</b><span>de prioridade alta</span></div>
+    <div class="kpi"><b>${acoes.filter((a) => a.prazo === "Hoje" || a.prazo === "Esta semana").length}</b><span>para hoje ou esta semana</span></div>
+    <div class="kpi"><b id="kpi-feito">0%</b><span>dos passos marcados como feitos</span></div>
+  </div>`;
 
-  h += `<h2>Passo a passo por área</h2>`;
-  let grupoAtual = "";
-  for (const a of p.areas) {
-    if (a.grupo !== grupoAtual) { grupoAtual = a.grupo; h += `<div class="rot" style="margin:16px 0 8px;font-weight:700;color:var(--t2)">${esc(GRUPO[a.grupo] || a.grupo)}</div>`; }
-    h += `<div class="area"><h3><span>${esc(a.nome)}</span><span class="n" style="color:${COR[a.rotulo] || "#999"}">${nota(a.nota)} · ${esc(a.rotulo)}</span></h3>
-      <div class="rot">O que encontramos</div><p>${esc(a.encontrei)}</p>
-      ${a.como_fazer ? `<div class="fazer"><div class="rot" style="margin-top:0">Como fazer</div><p>${esc(a.como_fazer)}</p></div>` : ""}</div>`;
+  // ---- notas por área
+  h += `<section id="areas"><h2>Notas por área <span class="cont">${p.areas.length}</span></h2><div class="areas-res">${p.areas.map((a) => `
+    <a class="ar" href="#area-${slug(a.grupo + "-" + a.nome)}"><span><span class="g">${esc(GRUPO[a.grupo] || a.grupo)}</span>${esc(a.nome)}</span><span class="nt" style="--c:${COR[a.rotulo] || "#999"}">${nota(a.nota)}</span></a>`).join("")}</div></section>`;
+
+  // ---- plano por prazo, cada ação com o guia completo
+  h += `<section id="plano"><h2>Plano de ação <span class="cont">${acoes.length} ações</span></h2>`;
+  for (const [pz, lista] of porPrazo) {
+    h += `<div class="prazo" id="prazo-${slug(pz)}"><h3>${esc(pz)} · ${lista.length}</h3>`;
+    for (const a of lista) {
+      const g = a.guia;
+      const passos = g ? g.passos : [];
+      h += `<details class="acao" data-n="${a.n}">
+        <summary><span class="num">${a.n}</span><span class="tit"><b>${esc(a.titulo)}</b><small>${esc(a.motivo)}</small></span>
+          <span class="tags">${passos.length ? `<span class="prog" data-prog="${a.n}"></span>` : ""}<span class="pill${a.prioridade === "Alta" ? " alta" : ""}">${esc(a.prioridade)}</span><span class="seta">›</span></span></summary>
+        <div class="corpo">${g ? `
+          <div><div class="rot">Objetivo</div><p style="color:var(--t1)">${esc(g.objetivo)}</p></div>
+          <div><div class="rot">Passo a passo</div><ol class="passos">${passos.map((x, k) => `<li${ler(chaveFeito(a.n, k)) ? ' class="feito"' : ""}><input type="checkbox" data-k="${chaveFeito(a.n, k)}"${ler(chaveFeito(a.n, k)) ? " checked" : ""} aria-label="Marcar passo como feito"><span>${esc(x)}</span></li>`).join("")}</ol></div>
+          <div class="grade">
+            <div class="box"><div class="rot">Meta</div><p>${esc(g.meta)}</p></div>
+            <div class="box"><div class="rot">Tempo estimado</div><p>${esc(g.tempo)}</p></div>
+            <div class="box"><div class="rot">Ferramentas</div><p>${g.ferramentas && g.ferramentas.length ? g.ferramentas.map(esc).join(" · ") : "–"}</p></div>
+          </div>
+          ${g.cuidados && g.cuidados.length ? `<div class="cuidados"><div class="rot" style="color:#9CC3F5">Cuidados</div><ul>${g.cuidados.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>` : ""}`
+          : a.como_fazer ? `<div class="box"><div class="rot">Como fazer</div><p>${esc(a.como_fazer)}</p></div>` : ""}
+        </div></details>`;
+    }
+    h += `</div>`;
   }
-  $("#saida").innerHTML = h;
+  h += `</section>`;
+
+  // ---- passo a passo por área
+  h += `<section id="por-area"><h2>Passo a passo por área</h2>`;
+  for (const gr of grupos) {
+    h += `<div class="grupo" id="grupo-${gr}"><h3>${esc(GRUPO[gr] || gr)}</h3>`;
+    for (const a of p.areas.filter((x) => x.grupo === gr)) {
+      h += `<div class="area" id="area-${slug(a.grupo + "-" + a.nome)}">
+        <div class="topo-a"><b>${esc(a.nome)}</b><span class="nt" style="--c:${COR[a.rotulo] || "#999"}">${nota(a.nota)} · ${esc(a.rotulo)}</span></div>
+        <div class="duas">
+          <div class="box"><div class="rot">O que encontramos</div><p>${esc(a.encontrei)}</p></div>
+          ${a.como_fazer ? `<div class="box fazer"><div class="rot">Como fazer</div><p>${esc(a.como_fazer)}</p></div>` : ""}
+        </div></div>`;
+    }
+    h += `</div>`;
+  }
+  h += `</section>`;
+
+  $("#saida").innerHTML = `<div class="wrap"><nav class="lado">${nav}</nav><div class="conteudo">${h}</div></div>`;
   document.title = `Plano interno · ${e.negocio || ""}`;
+
+  // ---- interações
+  const atualizarProgresso = () => {
+    let total = 0, feitos = 0;
+    $$("details.acao").forEach((d) => {
+      const cx = $$(".passos input", d); if (!cx.length) return;
+      const f = cx.filter((c) => c.checked).length; total += cx.length; feitos += f;
+      const tag = $(`[data-prog="${d.dataset.n}"]`, d); if (tag) tag.textContent = f ? `${f}/${cx.length} feitos` : "";
+    });
+    $("#kpi-feito").textContent = total ? `${Math.round((feitos / total) * 100)}%` : "–";
+  };
+  $$(".passos input").forEach((c) => c.addEventListener("change", () => {
+    guardar(c.dataset.k, c.checked ? "1" : null); c.closest("li").classList.toggle("feito", c.checked); atualizarProgresso();
+  }));
+  atualizarProgresso();
+  $("#abrir-tudo").addEventListener("click", () => $$("details.acao").forEach((d) => (d.open = true)));
+  $("#fechar-tudo").addEventListener("click", () => $$("details.acao").forEach((d) => (d.open = false)));
+  const cp = $("#copiar"); if (cp) cp.addEventListener("click", () => navigator.clipboard.writeText(j.link_relatorio).then(() => (cp.textContent = "Link copiado")));
+  const primeira = $("details.acao"); if (primeira) primeira.open = true;
+  // na impressão, todas as ações abertas
+  window.addEventListener("beforeprint", () => $$("details.acao").forEach((d) => (d.dataset.antes = d.open ? "1" : "", d.open = true)));
+  window.addEventListener("afterprint", () => $$("details.acao").forEach((d) => (d.open = d.dataset.antes === "1")));
 }
 </script>
 </body>
