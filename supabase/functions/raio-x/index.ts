@@ -388,9 +388,9 @@ async function avancar(req: Request, u: URL) {
 }
 
 // ---------------- presença em IA: roda em paralelo e avisa como se fosse mais um robô ----------------
-// teto de consultas às IAs (cada uma custa ~US$ 0,05): passou do teto, o diagnóstico sai sem o card de IA e não gasta nada
+// rate limit das consultas às IAs (cada uma custa ~US$ 0,05): acima disso, o diagnóstico sai sem o card de IA e não gasta nada
+const LIMITE_IA_MINUTO = Number(env("LIMITE_IA_MINUTO", "5"));
 const LIMITE_IA_HORA = Number(env("LIMITE_IA_HORA", "20"));
-const LIMITE_IA_DIA = Number(env("LIMITE_IA_DIA", "100"));
 async function rodarIA(row: any) {
   // 1 consulta por diagnóstico: só segue quem conseguir marcar "rodando" num diagnóstico que ainda não tem consulta
   const { data: trava } = await db.from(TABELA).update({ ia: { rodando: true, desde: new Date().toISOString() } })
@@ -401,10 +401,10 @@ async function rodarIA(row: any) {
       .not("ia", "is", null).gte("created_at", new Date(Date.now() - desdeMs).toISOString());
     return count || 0; // inclui este diagnóstico
   };
-  const [naHora, noDia] = await Promise.all([contar(3_600_000), contar(86_400_000)]);
+  const [noMinuto, naHora] = await Promise.all([contar(60_000), contar(3_600_000)]);
   let ia: unknown;
-  if (naHora > LIMITE_IA_HORA || noDia > LIMITE_IA_DIA) {
-    console.warn("limite de consultas às IAs", { naHora, noDia });
+  if (noMinuto > LIMITE_IA_MINUTO || naHora > LIMITE_IA_HORA) {
+    console.warn("rate limit das consultas às IAs", { noMinuto, naHora });
     ia = { pulado: true, motivo: "limite" };
   } else {
     ia = await verificarPresencaIA(
