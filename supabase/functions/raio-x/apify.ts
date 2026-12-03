@@ -20,6 +20,7 @@ export type RunRef = {
   url?: string;
   origem?: string;
   tipo?: string;
+  fase?: string;     // Google Maps: "busca" (10 lugares, sem avaliações) ou "detalhe" (o perfil da empresa)
 };
 
 export const TERMINAL = ["SUCCEEDED", "FAILED", "ABORTED", "TIMED-OUT"];
@@ -193,24 +194,41 @@ export async function resolverPlaceId(url: string | null | undefined): Promise<s
 }
 
 // Entrada do vortex_data/google-maps (campos: languages, locationQueries, maxReviewsPerPlace, extractPlaceDetails…)
-export function inputMapsNegocio(p: { negocio: string; cidade: string; bairro?: string | null; mapsUrl?: string | null; placeId?: string | null }) {
-  // a empresa é 1 lugar só: vale abrir a página dela (horário da semana inteira e número de avaliações sempre preenchido)
-  const base = { languages: ["pt-BR"], maxReviewsPerPlace: 20, reviewsSort: "newest", maxPhotosPerPlace: 0, extractPlaceDetails: true, extractContactsFromWebsite: false, skipClosedPlaces: false, maxCrawledPlacesPerSearch: 1 };
-  if (p.placeId) return { ...base, placeIds: [p.placeId] };
+// O vortex_data exige maxCrawledPlacesPerSearch >= 10 (em qualquer modo). Com placeId ou link do perfil ele lê 1 lugar só;
+// numa busca por nome traria 10 lugares, cada um com 20 avaliações (caro). Por isso a busca por nome vem em 2 etapas:
+// "busca" (10 lugares, sem avaliações) e depois "detalhe" (só o lugar escolhido, com avaliações) — ver processar() no index.ts.
+export function inputMapsNegocio(p: { negocio: string; cidade: string; bairro?: string | null; mapsUrl?: string | null; placeId?: string | null }): { input: Record<string, unknown>; fase: "detalhe" | "busca" } {
+  const detalhe = { languages: ["pt-BR"], maxReviewsPerPlace: 20, reviewsSort: "newest", maxPhotosPerPlace: 0, extractPlaceDetails: true, extractContactsFromWebsite: false, skipClosedPlaces: false, maxCrawledPlacesPerSearch: 10 };
+  if (p.placeId) return { input: { ...detalhe, placeIds: [p.placeId] }, fase: "detalhe" };
   const u = p.mapsUrl || "";
   // link do Maps (completo, curto ou g.page): lemos direto o perfil (os links curtos o próprio robô segue)
   if (/^https?:\/\/((www|maps)\.)?(google\.[a-z.]+\/maps|maps\.app\.goo\.gl|goo\.gl\/maps|g\.page)/i.test(u)) {
-    return { ...base, startUrls: [{ url: u }] };
+    return { input: { ...detalhe, startUrls: [{ url: u }] }, fase: "detalhe" };
   }
-  // link de busca do Google (painel da empresa): usamos o nome exato que está no link
+  // sem link do perfil: busca barata pelo nome (o nome exato do link de busca do Google, se houver)
   const q = (() => { try { const x = new URL(u); return /google\./i.test(x.hostname) ? (x.searchParams.get("q") || "") : ""; } catch { return ""; } })().trim();
-  return { ...base, searchStringsArray: [(q || p.negocio).slice(0, 120)], locationQueries: [localizacao(p.cidade, p.bairro)] };
+  return {
+    input: { languages: ["pt-BR"], maxReviewsPerPlace: 0, maxPhotosPerPlace: 0, extractPlaceDetails: false, extractContactsFromWebsite: false, skipClosedPlaces: false,
+      maxCrawledPlacesPerSearch: 10, searchStringsArray: [(q || p.negocio).slice(0, 120)], locationQueries: [localizacao(p.cidade, p.bairro)] },
+    fase: "busca",
+  };
+}
+
+// o lugar da lista que é a empresa (o nome mais parecido); null se nenhum bate
+export function melhorLugar(items: any[], negocio: string): any | null {
+  const lista = (items || []).filter(ehLugar);
+  let melhor: any = null, nota = 0;
+  for (const x of lista) {
+    const s = semelhancaNomes(negocio, x.title) + semelhancaNomes(negocio, x.title, "jaccard");
+    if (s > nota) { nota = s; melhor = x; }
+  }
+  return nota >= 0.8 ? melhor : null;
 }
 
 export function inputMapsConcorrentes(p: { segmento: string; cidade: string; bairro?: string | null }) {
   return {
     languages: ["pt-BR"], searchStringsArray: [p.segmento], locationQueries: [localizacao(p.cidade, p.bairro)],
-    maxCrawledPlacesPerSearch: 6, maxReviewsPerPlace: 0, maxPhotosPerPlace: 0, extractPlaceDetails: false, extractContactsFromWebsite: false,
+    maxCrawledPlacesPerSearch: 10, maxReviewsPerPlace: 0, maxPhotosPerPlace: 0, extractPlaceDetails: false, extractContactsFromWebsite: false,
     skipClosedPlaces: true, skipPlacesNotMatchingSearch: true, // sem lugares de outro ramo que o Google usa para completar a lista
   };
 }
@@ -382,7 +400,7 @@ const notaAval = (r: any) => Number(r?.stars ?? r?.rating ?? r?.score ?? 0);
 const respostaAval = (r: any) => String(r?.responseFromOwnerText || r?.ownerResponse?.text || (typeof r?.ownerResponse === "string" ? r.ownerResponse : "") || r?.responseFromOwner?.text || r?.response?.text || r?.reply?.text || "").trim();
 
 export function normalizarMapsNegocio(items: any[], negocioInformado: string, viaLink: boolean) {
-  const p = (items || []).find(ehLugar);
+  const p = melhorLugar(items, negocioInformado) ?? (items || []).find(ehLugar);
   if (!p) return { encontrado: false };
   const reviews: any[] = Array.isArray(p.reviews) ? p.reviews : [];
   const dias = reviews.map((r) => diasDesde(dataAval(r))).filter((d): d is number => d !== null);

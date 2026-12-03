@@ -11,7 +11,7 @@
 
 import { createClient } from "npm:@supabase/supabase-js@2";
 import {
-  abortarRun, apagarColeta, ACTORS, iniciarRun, inputInstagram, inputMapsConcorrentes, inputMapsNegocio, resolverPlaceId, inputSite, inputTiktok,
+  abortarRun, apagarColeta, ACTORS, iniciarRun, inputInstagram, inputMapsConcorrentes, inputMapsNegocio, melhorLugar, resolverPlaceId, inputSite, inputTiktok,
   itensDataset, limparHandle, normalizarConcorrentes, normalizarInstagram, normalizarMapsNegocio, normalizarSite,
   normalizarTiktok, normalizarUrl, type RunRef, statusRun, TERMINAL, tipoDeLink,
 } from "./apify.ts";
@@ -238,7 +238,7 @@ async function iniciar(req: Request) {
   const tarefas: Record<string, Promise<RunRef> | null> = {
     instagram: instagram ? iniciarRun(ACTORS.instagram, inputInstagram(instagram), APIFY_TOKEN, OPTS(gancho)) : null,
     tiktok: tiktok ? iniciarRun(ACTORS.tiktok, inputTiktok(tiktok), APIFY_TOKEN, OPTS(gancho)) : null,
-    google: iniciarRun(ACTORS.maps, inputMapsNegocio({ negocio, cidade, bairro, mapsUrl, placeId: await resolverPlaceId(mapsUrl) }), APIFY_TOKEN, OPTS(gancho)),
+    google: (async () => { const mn = inputMapsNegocio({ negocio, cidade, bairro, mapsUrl, placeId: await resolverPlaceId(mapsUrl) }); return { ...(await iniciarRun(ACTORS.maps, mn.input, APIFY_TOKEN, OPTS(gancho))), fase: mn.fase }; })(),
     concorrentes: iniciarRun(ACTORS.maps, inputMapsConcorrentes({ segmento, cidade, bairro }), APIFY_TOKEN, OPTS(gancho)),
     site: site ? dispararSite(site, "informado", gancho) : null,
   };
@@ -510,6 +510,21 @@ async function processar(id: string, forcar = false): Promise<Record<string, unk
     }));
     const progresso: Record<string, string> = {};
     for (const k of ["google", "concorrentes", "instagram", "tiktok", "site"]) progresso[k] = estado(runs[k]);
+
+    // Google em 2 etapas (sem link do perfil): terminada a busca pelo nome, escolhemos o lugar que é a empresa
+    // e lemos só ele por completo (avaliações e detalhes). O robô da 2ª etapa avisa quando terminar, como os outros.
+    if (runs.google?.fase === "busca" && progresso.google === "ok") {
+      const achados = await itensDe(runs.google, 10);
+      const lugar = melhorLugar(achados || [], row.negocio);
+      if (lugar?.placeId) {
+        try {
+          runs.google = { ...(await iniciarRun(ACTORS.maps, inputMapsNegocio({ negocio: row.negocio, cidade: row.cidade, placeId: lugar.placeId }).input, APIFY_TOKEN, OPTS(await ganchoDe(id)))), fase: "detalhe" };
+        } catch (e) { console.error("google detalhe", e); runs.google.fase = "detalhe"; }   // sem a 2ª etapa, fica com o que a busca trouxe
+      } else runs.google.fase = "detalhe";                                                    // nenhum lugar bate: o relatório usa a busca
+      progresso.google = estado(runs.google);
+      await db.from(TABELA).update({ apify_runs: runs }).eq("id", id).eq("status", "scraping");
+      if (progresso.google === "rodando") return { id, status: "processando", etapa: "coletando", progresso };
+    }
 
     // sem site informado: quando Google e Instagram terminam, procuramos o site neles e mandamos a Apify ler
     if (!runs.site && ["google", "instagram"].every((k) => progresso[k] !== "rodando")) {
