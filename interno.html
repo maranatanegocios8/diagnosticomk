@@ -119,6 +119,8 @@ details[open] .seta{transform:rotate(90deg)}
 .box{background:rgba(255,255,255,.03);border:1px solid var(--linha);border-radius:10px;padding:10px 12px}
 .box p{color:var(--t1)}
 .cuidados{background:var(--azul-bg);border:1px solid var(--azul-borda);border-radius:10px;padding:10px 12px}
+.secao-g{border-left:3px solid var(--roxo);padding-left:12px}
+.secao-g>.rot{color:var(--roxo-2);font-size:12px;text-transform:none;letter-spacing:0;font-weight:700}
 .cuidados ul{margin:6px 0 0;padding-left:18px;color:#CFE3FF}
 
 /* --------- passo a passo por área --------- */
@@ -277,6 +279,7 @@ function desenhar(j) {
         <div class="corpo">${g ? `
           <div><div class="rot">Objetivo</div><p style="color:var(--t1)">${esc(g.objetivo)}</p></div>
           <div><div class="rot">Passo a passo</div><ol class="passos">${passos.map((x, k) => `<li${ler(chaveFeito(a.n, k)) ? ' class="feito"' : ""}><input type="checkbox" data-k="${chaveFeito(a.n, k)}"${ler(chaveFeito(a.n, k)) ? " checked" : ""} aria-label="Marcar passo como feito"><span>${esc(x)}</span></li>`).join("")}</ol></div>
+          ${(g.secoes || []).map((sc, si) => `<div class="secao-g"><div class="rot">${esc(sc.titulo)}</div><ol class="passos">${sc.passos.map((x, k) => { const ck = chaveFeito(a.n, "s" + si + "_" + k); return `<li${ler(ck) ? ' class="feito"' : ""}><input type="checkbox" data-k="${ck}"${ler(ck) ? " checked" : ""} aria-label="Marcar passo como feito"><span>${esc(x)}</span></li>`; }).join("")}</ol></div>`).join("")}
           <div class="grade">
             <div class="box"><div class="rot">Meta</div><p>${esc(g.meta)}</p></div>
             <div class="box"><div class="rot">Tempo estimado</div><p>${esc(g.tempo)}</p></div>

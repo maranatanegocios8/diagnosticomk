@@ -3,7 +3,7 @@
 // próprio diagnóstico e respeitam as regras da profissão (quando o ramo tem conselho de classe).
 import type { Etica } from "./auditoria.ts";
 
-export type Guia = { objetivo: string; passos: string[]; ferramentas?: string[]; meta: string; tempo: string; cuidados?: string[] };
+export type Guia = { objetivo: string; passos: string[]; secoes?: { titulo: string; passos: string[] }[]; ferramentas?: string[]; meta: string; tempo: string; cuidados?: string[] };
 type Ctx = { negocio: string; segmento: string; cidade: string };
 
 const fmt = (n: unknown) => (n === null || n === undefined || Number.isNaN(Number(n)) ? "–" : Number(n).toLocaleString("pt-BR"));
@@ -512,21 +512,69 @@ export function guiaDaAcao(titulo: string, ctx: Ctx, d: any, et: Etica | null): 
   if (/^Aparecer nas respostas das IAs/.test(t)) {
     const resp: any[] = Array.isArray(d?.ia?.respostas) ? d.ia.respostas.filter((x: any) => x.citou !== null) : [];
     const outros = [...new Set(resp.flatMap((x) => (x.citou ? [] : x.citados)))].slice(0, 4);
+    const esp: string | null = d?.ia?.especialidade || null;
+    const alvo = `${ramo}${esp ? ` especialista em ${esp}` : ""} em ${cidade}`;          // a busca que queremos ganhar
+    const pergunta = String(d?.ia?.pergunta || "").split(" Liste")[0];
+    // situação de cada IA no diagnóstico, para o título de cada seção
+    const status = (nome: string) => {
+      const x = (d?.ia?.respostas || []).find((r: any) => r.ia === nome);
+      if (!x || x.citou === null) return "não consultado neste diagnóstico";
+      return x.citou ? `hoje cita ${ctx.negocio}${x.posicao ? ` em ${x.posicao}º` : ""}` : `hoje não cita${x.citados?.length ? `; recomenda ${x.citados.slice(0, 3).join(", ")}` : ""}`;
+    };
+    const diretorios = /psicolog|medic|odont|dentist|nutri|fisio|fono|clinica|saude|terap|estetic/i.test(ctx.segmento)
+      ? "Doctoralia, BoaConsulta e o site do conselho regional (quando permite perfil público)"
+      : /advoc|juridic|contab/i.test(ctx.segmento) ? "Jusbrasil, guias da OAB/CRC e diretórios jurídicos ou contábeis da cidade"
+      : "GetNinjas, Apontador, Guiamais, TripAdvisor (se for comida ou lazer) e guias de bairro";
     return {
-      objetivo: `Ser citado quando alguém pergunta ao ChatGPT, Gemini, Perplexity ou Claude por "${ramo}" em ${cidade} (hoje: ${resp.filter((x) => x.citou).length} de ${resp.length} IAs${outros.length ? `; citam ${outros.join(", ")}` : ""}).`,
+      objetivo: `Ser citado quando alguém pergunta ao ChatGPT, Gemini, Perplexity ou Claude por "${alvo}" (hoje: ${resp.filter((x) => x.citou).length} de ${resp.length} IAs${outros.length ? `; citam ${outros.join(", ")}` : ""}).${pergunta ? ` Pergunta usada no diagnóstico: "${pergunta}".` : ""}`,
+      // base que vale para as 4 IAs: elas só recomendam quem conseguem encontrar e confirmar em mais de uma fonte
       passos: [
-        "Perfil do Google 100% completo (categoria, serviços com descrição, horário, fotos) e com avaliações recentes respondidas: é a fonte que Gemini e ChatGPT mais usam para negócio local.",
-        `Site com uma página clara de quem é ${ctx.negocio}: nome igual ao do Google, endereço, bairros atendidos, serviços, preço ou faixa de preço quando permitido, perguntas frequentes.`,
-        "Dados estruturados no site (schema.org LocalBusiness com nome, endereço, telefone, horário, avaliação e sameAs para Instagram e Google).",
-        "Publicar um arquivo llms.txt no site resumindo a empresa, serviços, cidade e diferenciais (as IAs leem esse formato).",
-        "Mesmo nome, endereço e telefone em todos os canais e diretórios (Google, Instagram, Facebook, Apontador, guias locais).",
-        `Ser citado em fontes que as IAs consultam: listas "melhores ${ramo} em ${cidade}", portais e blogs da cidade, parcerias e imprensa local.`,
-        "Repetir a pergunta nas 4 IAs todo mês e anotar quem aparece (o diagnóstico faz isso automaticamente).",
+        `Definir a frase da empresa e usar igual em todo lugar: "${ctx.negocio}${esp ? ` — ${ctx.segmento} especialista em ${esp}` : ` — ${ctx.segmento}`} em ${cidade}". O mesmo nome, endereço e telefone no Google, site, Instagram e diretórios.`,
+        "robots.txt do site liberando os robôs das IAs: Googlebot (Gemini), OAI-SearchBot (ChatGPT), PerplexityBot (Perplexity) e Claude-SearchBot (Claude). Se o site usa Cloudflare, conferir que a opção de bloquear robôs de IA está desligada.",
+        `Uma página no site só para "${alvo}": título e H1 com essa frase, texto que responde o que é, para quem é, como funciona o atendimento e como agendar, e uma seção de perguntas frequentes.`,
+        `Dados estruturados (schema.org): LocalBusiness ou o tipo do ramo, com nome, endereço, telefone, horário, areaServed (${cidade}), knowsAbout${esp ? ` ("${esp}")` : " (as especialidades)"} e sameAs apontando para Instagram, Perfil do Google e diretórios.`,
+        "Arquivo llms.txt na raiz do site resumindo quem é a empresa, especialidades, cidade, como agendar e os links oficiais.",
+        `Ser citado por terceiros: diretórios do ramo (${diretorios}), listas e matérias "${alvo}", portais e blogs da cidade, parceiros. As IAs recomendam quem aparece em fontes que elas já confiam.`,
       ],
-      ferramentas: ["Perfil da Empresa no Google", "Gerador de schema LocalBusiness", "Google Search Console", "ChatGPT, Gemini, Perplexity e Claude (teste mensal)"],
-      meta: "Aparecer em pelo menos 2 das 4 IAs em 90 dias e em todas em 6 meses.",
-      tempo: "4 a 8 horas de ajustes iniciais + 2 horas por mês.",
-      cuidados: etica.length ? etica : undefined,
+      secoes: [
+        { titulo: `ChatGPT: ${status("ChatGPT")}`, passos: [
+          "A busca do ChatGPT usa o índice do Bing junto com o robô próprio da OpenAI (OAI-SearchBot). Estar bem no Bing é o principal.",
+          "Cadastrar o site no Bing Webmaster Tools (dá para importar direto do Google Search Console) e enviar o sitemap.",
+          "Ativar o IndexNow para o Bing ler páginas novas e alteradas em minutos (plugins de WordPress e várias hospedagens já têm).",
+          "Criar ou importar o perfil da empresa no Bing Places for Business (importa do Perfil da Empresa no Google).",
+          "Liberar o OAI-SearchBot no robots.txt (é o que alimenta a busca; o GPTBot serve só para treino e não afeta a recomendação).",
+          `Testar no ChatGPT com a busca ligada: "${pergunta || alvo}". Abrir as fontes que ele cita e conseguir aparecer nelas.`,
+        ] },
+        { titulo: `Gemini: ${status("Gemini")}`, passos: [
+          "O Gemini responde com a busca do Google e o Perfil da Empresa no Google. É a IA que mais depende do SEO local tradicional.",
+          `Perfil da Empresa: categoria principal certa, categorias secundárias, serviços com a descrição${esp ? ` incluindo "${esp}"` : ""}, descrição com especialidade e cidade, fotos e horário.`,
+          "Avaliações recentes e respondidas (respeitando as regras do conselho da profissão, quando houver).",
+          "Google Search Console: verificar o site, enviar o sitemap e pedir indexação da página da especialidade.",
+          "Posts semanais no Perfil da Empresa sobre a especialidade, com link para a página do site.",
+          `Testar no Gemini: "${pergunta || alvo}". Se aparecer o card do Maps de outra empresa, comparar perfis e avaliações com ela.`,
+        ] },
+        { titulo: `Perplexity: ${status("Perplexity")}`, passos: [
+          "O Perplexity tem robô próprio (PerplexityBot) e mostra as fontes numeradas de cada resposta: dá para ver exatamente de onde ele tira as recomendações.",
+          "Liberar o PerplexityBot no robots.txt e no Cloudflare.",
+          `Fazer a pergunta "${pergunta || alvo}" no Perplexity e abrir as fontes numeradas. Conseguir aparecer nelas (diretório, lista, matéria) é o caminho mais rápido.`,
+          "Ter conteúdo recente e citável: artigos curtos com data de atualização, que respondem uma pergunta concreta do cliente.",
+          `Manter perfis completos nos diretórios do ramo (${diretorios}), que o Perplexity cita com frequência.`,
+        ] },
+        { titulo: `Claude: ${status("Claude")}`, passos: [
+          "A busca na web do Claude usa um buscador parceiro (hoje o Brave Search) e o robô Claude-SearchBot.",
+          "Liberar Claude-SearchBot e ClaudeBot no robots.txt.",
+          `Pesquisar "${ctx.negocio}" e "${alvo}" no search.brave.com: se o site não aparece, conseguir links a partir de sites já conhecidos (diretórios, portais da cidade) acelera a indexação.`,
+          "Página Sobre completa e perfis com o mesmo nome em várias fontes: o Claude cruza fontes e evita recomendar quem aparece em uma só.",
+          `Testar no Claude com a busca ligada: "${pergunta || alvo}".`,
+        ] },
+      ],
+      ferramentas: ["Perfil da Empresa no Google", "Google Search Console", "Bing Webmaster Tools", "Bing Places for Business", "IndexNow", "Gerador de schema.org", "Brave Search (teste)", "ChatGPT, Gemini, Perplexity e Claude (teste mensal)"],
+      meta: "Aparecer em pelo menos 2 das 4 IAs em 90 dias e em todas em 6 meses (o diagnóstico mede de novo a cada mês).",
+      tempo: "6 a 10 horas de ajustes iniciais + 2 horas por mês.",
+      cuidados: [
+        ...etica,
+        "As IAs mudam as fontes e os buscadores que usam com frequência: conferir a resposta de cada uma todo mês, e não só confiar nesta lista.",
+      ],
     };
   }
 
