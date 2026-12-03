@@ -388,11 +388,30 @@ async function avancar(req: Request, u: URL) {
 }
 
 // ---------------- presença em IA: roda em paralelo e avisa como se fosse mais um robô ----------------
+// teto de consultas às IAs (cada uma custa ~US$ 0,05): passou do teto, o diagnóstico sai sem o card de IA e não gasta nada
+const LIMITE_IA_HORA = Number(env("LIMITE_IA_HORA", "20"));
+const LIMITE_IA_DIA = Number(env("LIMITE_IA_DIA", "100"));
 async function rodarIA(row: any) {
-  const ia = await verificarPresencaIA(
-    { negocio: row.negocio, segmento: row.segmento, cidade: row.cidade, site: row.site, instagram: row.instagram },
-    OPENROUTER_API_KEY,
-  );
+  // 1 consulta por diagnóstico: só segue quem conseguir marcar "rodando" num diagnóstico que ainda não tem consulta
+  const { data: trava } = await db.from(TABELA).update({ ia: { rodando: true, desde: new Date().toISOString() } })
+    .eq("id", row.id).is("ia", null).select("id");
+  if (!trava?.length) return;
+  const contar = async (desdeMs: number) => {
+    const { count } = await db.from(TABELA).select("id", { count: "exact", head: true })
+      .not("ia", "is", null).gte("created_at", new Date(Date.now() - desdeMs).toISOString());
+    return count || 0; // inclui este diagnóstico
+  };
+  const [naHora, noDia] = await Promise.all([contar(3_600_000), contar(86_400_000)]);
+  let ia: unknown;
+  if (naHora > LIMITE_IA_HORA || noDia > LIMITE_IA_DIA) {
+    console.warn("limite de consultas às IAs", { naHora, noDia });
+    ia = { pulado: true, motivo: "limite" };
+  } else {
+    ia = await verificarPresencaIA(
+      { negocio: row.negocio, segmento: row.segmento, cidade: row.cidade, site: row.site, instagram: row.instagram },
+      OPENROUTER_API_KEY,
+    );
+  }
   await db.from(TABELA).update({ ia }).eq("id", row.id);
   // se os robôs já terminaram, é este aviso que monta o relatório
   try { await processar(row.id, true); } catch (e) { console.error("ia processar", e); }
@@ -503,7 +522,7 @@ async function processar(id: string, forcar = false): Promise<Record<string, unk
     }
 
     // a consulta às IAs também precisa terminar (ela avisa sozinha); depois de 2 minutos segue sem ela
-    const iaPendente = !!OPENROUTER_API_KEY && row.ia == null && agora - Date.parse(row.created_at) < 120_000;
+    const iaPendente = !!OPENROUTER_API_KEY && (row.ia == null || row.ia?.rodando) && agora - Date.parse(row.created_at) < 120_000;
     progresso.ia = !OPENROUTER_API_KEY ? "pulado" : iaPendente ? "rodando" : "ok";
     const todos = Object.values(progresso).every((p) => p !== "rodando" && p !== "aguardando");
     const estourou = agora - Date.parse(row.created_at) > TEMPO_MAX_ROBOS_MS;
@@ -569,7 +588,7 @@ async function montar(row: any, runs: Record<string, RunRef>) {
     dados.site = !rs || rs.pulado
       ? { tem_site: false, tipo: rs?.tipo || null, url: rs?.url || null, origem: rs?.origem || null }
       : normalizarSite(st.itens, rs);
-    dados.ia = row.ia ?? { pulado: true };
+    dados.ia = row.ia?.consultado ? row.ia : { pulado: true, motivo: row.ia?.motivo || (row.ia?.rodando ? "demorou" : "sem consulta") };
 
     const ctx = { negocio: row.negocio, segmento: row.segmento, cidade: row.cidade };
     // o plano interno (passo a passo) NÃO entra no resultado: o resultado é o que o lead vê. A equipe o recalcula pela consulta interna.
