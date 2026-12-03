@@ -19,9 +19,11 @@ export type PresencaIA = { consultado: true; em: string; respostas: RespostaIA[]
 // O modelo mais barato de cada IA que faz busca na web pelo OpenRouter (preços de dezembro/2026).
 // Gemini usa a busca do próprio Google ("native"); ChatGPT e Claude usam a busca nativa de cada um; o Perplexity já busca sozinho.
 // Custo real medido no teste de 03/12/2026 (gpt-5-mini US$ 0,046; gemini-3.5-flash-lite US$ 0,029) levou aos modelos menores abaixo.
-const IAS: { ia: string; modelo: string; motor: "native" | null; esforco: "minimal" | "low" }[] = [
-  { ia: "ChatGPT", modelo: "openai/gpt-5-nano", motor: "native", esforco: "minimal" },
-  { ia: "Gemini", modelo: "google/gemini-2.5-flash-lite", motor: "native", esforco: "low" },
+const IAS: { ia: string; modelo: string; motor: "native" | "exa" | null; esforco: "minimal" | "low" }[] = [
+  // a OpenAI recusa busca na web com raciocínio "minimal": o mínimo aceito é "low"
+  { ia: "ChatGPT", modelo: "openai/gpt-5-nano", motor: "native", esforco: "low" },
+  // o 2.5-flash-lite não tem a busca nativa do Google; o 3.1-flash-lite é o mais barato da linha 3
+  { ia: "Gemini", modelo: "google/gemini-3.1-flash-lite", motor: "native", esforco: "low" },
   { ia: "Perplexity", modelo: "perplexity/sonar", motor: null, esforco: "low" },
   { ia: "Claude", modelo: "anthropic/claude-haiku-5.5", motor: "native", esforco: "low" },
 ];
@@ -94,6 +96,10 @@ async function perguntar(cfg: typeof IAS[number], pergunta: string, alvo: { nego
       signal: AbortSignal.timeout(40_000),
     });
     const j = await r.json().catch(() => null);
+    // o modelo não tem busca nativa: repete uma vez com a busca do OpenRouter (Exa). A chamada recusada não é cobrada.
+    if (cfg.motor === "native" && /does not support native web search/i.test(String(j?.error?.message || ""))) {
+      return perguntar({ ...cfg, motor: "exa" }, pergunta, alvo, chave);
+    }
     const custo_usd = typeof j?.usage?.cost === "number" ? j.usage.cost : null;
     const falha = (erro: string) => ({ ia: cfg.ia, modelo: cfg.modelo, citou: null, posicao: null, citados: [], erro: erro.slice(0, 200), custo_usd, trecho: JSON.stringify(j ?? {}).slice(0, 400) });
     if (!r.ok || !j?.choices?.[0]) return falha(String(j?.error?.message || j?.error || `HTTP ${r.status} sem resposta`));
