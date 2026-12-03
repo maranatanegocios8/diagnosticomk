@@ -833,6 +833,7 @@ export function auditar(d: any, respostas: Record<string, string>, ctx: { negoci
   // pela página interna (para a reunião ou para executar o plano).
   const passoAPasso: Record<string, string> = {};
   for (const ar of areas) passoAPasso[ar.chave] = ar.fazer;
+  if (passoAPasso.ia) passoAPasso.ia = "Cada IA busca em um lugar diferente: o ChatGPT no Bing (Bing Webmaster Tools, IndexNow e Bing Places), o Gemini no Google (Perfil da Empresa e Search Console), o Perplexity no índice próprio e nas fontes que cita (diretórios e listas da cidade) e o Claude no Brave Search (links de sites que o Brave já conhece). A base vale para todas: mesmo nome, endereço e telefone em todo canal, robôs das IAs liberados no robots.txt, página da especialidade com dados estruturados e menções em diretórios e guias da cidade. O passo a passo de cada IA está logo abaixo.";
   if (et) { // as mesmas regras da profissão que o relatório do lead mostra, no passo a passo também
     if (passoAPasso.ig_prova) passoAPasso.ig_prova = sem(`${passoAPasso.ig_prova} ${et.depo === "condicionado" ? `Depoimentos: ${et.depoTxt}.` : ""} ${et.antes === "condicionado" ? `Antes e depois: ${et.antesTxt}.` : ""} ${et.extra}`);
     if (passoAPasso.ig_bio && et.obrig) passoAPasso.ig_bio = `${passoAPasso.ig_bio} Obrigatório: ${et.obrig}.`;
@@ -977,6 +978,8 @@ export function auditar(d: any, respostas: Record<string, string>, ctx: { negoci
     plano_interno: {
       areas: (["google", "instagram", "site", "ia", "tiktok", "atendimento"] as Area["grupo"][]).flatMap((gr) => porGrupo(gr)).map((a) => ({
         grupo: a.grupo, nome: a.nome, nota: a.nota, rotulo: a.rotulo, encontrei: a.encontrei, como_fazer: sem(passoAPasso[a.chave] || ""),
+        // chats de IA: o guia completo, com o passo a passo de cada IA, mesmo quando todas já citam a empresa
+        ...(a.chave === "ia" ? { guia: guiaDaAcao("Aparecer nas respostas das IAs", ctx, d, et) } : {}),
       })),
       // todas as ações (não só as 14 do plano do lead), cada uma com o guia completo de execução
       acoes: acoes.sort(ordenar).filter((x, i, l) => l.findIndex((y) => y.titulo === x.titulo) === i)

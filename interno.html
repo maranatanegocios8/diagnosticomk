@@ -120,6 +120,7 @@ details[open] .seta{transform:rotate(90deg)}
 .box p{color:var(--t1)}
 .cuidados{background:var(--azul-bg);border:1px solid var(--azul-borda);border-radius:10px;padding:10px 12px}
 .secao-g{border-left:3px solid var(--roxo);padding-left:12px}
+.guia-area{display:grid;gap:16px;margin-top:16px;padding-top:16px;border-top:1px solid rgba(255,255,255,.08)}
 .secao-g>.rot{color:var(--roxo-2);font-size:12px;text-transform:none;letter-spacing:0;font-weight:700}
 .cuidados ul{margin:6px 0 0;padding-left:18px;color:#CFE3FF}
 
@@ -294,6 +295,22 @@ function desenhar(j) {
   h += `</section>`;
 
   // ---- passo a passo por área
+  // área com guia próprio (chats de IA): base comum + uma seção por IA, com os passos marcáveis
+  const passosMarcaveis = (lista, pre) => `<ol class="passos">${lista.map((x, k) => { const ck = chaveFeito(pre, k); return `<li${ler(ck) ? ' class="feito"' : ""}><input type="checkbox" data-k="${ck}"${ler(ck) ? " checked" : ""} aria-label="Marcar passo como feito"><span>${esc(x)}</span></li>`; }).join("")}</ol>`;
+  const guiaDaArea = (a) => {
+    const g = a.guia, pre = "area_" + slug(a.grupo + "-" + a.nome);
+    return `<div class="guia-area">
+      <div><div class="rot">Objetivo</div><p style="color:var(--t1)">${esc(g.objetivo)}</p></div>
+      <div><div class="rot">Base para todas as IAs</div>${passosMarcaveis(g.passos, pre)}</div>
+      ${(g.secoes || []).map((sc, si) => `<div class="secao-g"><div class="rot">${esc(sc.titulo)}</div>${passosMarcaveis(sc.passos, pre + "_s" + si)}</div>`).join("")}
+      <div class="grade">
+        <div class="box"><div class="rot">Meta</div><p>${esc(g.meta)}</p></div>
+        <div class="box"><div class="rot">Tempo estimado</div><p>${esc(g.tempo)}</p></div>
+        <div class="box"><div class="rot">Ferramentas</div><p>${(g.ferramentas || []).map(esc).join(" · ") || "–"}</p></div>
+      </div>
+      ${g.cuidados && g.cuidados.length ? `<div class="cuidados"><div class="rot" style="color:#9CC3F5">Cuidados</div><ul>${g.cuidados.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>` : ""}
+    </div>`;
+  };
   h += `<section id="por-area"><h2>Passo a passo por área</h2>`;
   for (const gr of grupos) {
     h += `<div class="grupo" id="grupo-${gr}"><h3>${esc(GRUPO[gr] || gr)}</h3>`;
@@ -303,7 +320,7 @@ function desenhar(j) {
         <div class="duas">
           <div class="box"><div class="rot">O que encontramos</div><p>${esc(a.encontrei)}</p></div>
           ${a.como_fazer ? `<div class="box fazer"><div class="rot">Como fazer</div><p>${esc(a.como_fazer)}</p></div>` : ""}
-        </div></div>`;
+        </div>${a.guia ? guiaDaArea(a) : ""}</div>`;
     }
     h += `</div>`;
   }

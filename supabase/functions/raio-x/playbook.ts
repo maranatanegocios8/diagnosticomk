@@ -515,6 +515,8 @@ export function guiaDaAcao(titulo: string, ctx: Ctx, d: any, et: Etica | null): 
     const esp: string | null = d?.ia?.especialidade || null;
     const alvo = `${ramo}${esp ? ` especialista em ${esp}` : ""} em ${cidade}`;          // a busca que queremos ganhar
     const pergunta = String(d?.ia?.pergunta || "").split(" Liste")[0];
+    // domínio do site (do diagnóstico ou do Perfil do Google) para os testes "site:"
+    const dom = String(d?.site?.url || d?.google?.site || "").replace(/^https?:\/\//i, "").replace(/^www\./i, "").split(/[/?#]/)[0] || "dominio-da-empresa";
     // situação de cada IA no diagnóstico, para o título de cada seção
     const status = (nome: string) => {
       const x = (d?.ia?.respostas || []).find((r: any) => r.ia === nome);
@@ -538,34 +540,45 @@ export function guiaDaAcao(titulo: string, ctx: Ctx, d: any, et: Etica | null): 
       ],
       secoes: [
         { titulo: `ChatGPT: ${status("ChatGPT")}`, passos: [
-          "A busca do ChatGPT usa o índice do Bing junto com o robô próprio da OpenAI (OAI-SearchBot). Estar bem no Bing é o principal.",
-          "Cadastrar o site no Bing Webmaster Tools (dá para importar direto do Google Search Console) e enviar o sitemap.",
-          "Ativar o IndexNow para o Bing ler páginas novas e alteradas em minutos (plugins de WordPress e várias hospedagens já têm).",
-          "Criar ou importar o perfil da empresa no Bing Places for Business (importa do Perfil da Empresa no Google).",
-          "Liberar o OAI-SearchBot no robots.txt (é o que alimenta a busca; o GPTBot serve só para treino e não afeta a recomendação).",
-          `Testar no ChatGPT com a busca ligada: "${pergunta || alvo}". Abrir as fontes que ele cita e conseguir aparecer nelas.`,
+          "De onde ele tira a resposta: a busca do ChatGPT consulta o índice do Bing e o robô próprio da OpenAI (OAI-SearchBot), e para empresas locais também puxa dados de mapas (Bing Places e diretórios). Quem não está no Bing quase nunca aparece.",
+          `Conferir se já está indexado: pesquisar site:${dom} no bing.com. Se não aparece nenhuma página, o ChatGPT não enxerga o site.`,
+          "Bing Webmaster Tools (bing.com/webmasters): entrar com a conta Microsoft, escolher \"Importar do Google Search Console\" (verifica o site sozinho) ou verificar pelo DNS, e enviar o sitemap.xml.",
+          "Na mesma ferramenta, usar \"Inspeção de URL\" na página principal e na página da especialidade e clicar em \"Solicitar indexação\".",
+          "Ativar o IndexNow (no Bing Webmaster, em Configurações > IndexNow, ou com plugin no WordPress, ou nativo em Cloudflare, Wix e Duda): avisa o Bing na hora em que uma página muda.",
+          "Bing Places for Business (bingplaces.com): \"Importar do Google\" traz o perfil inteiro; conferir nome, categoria, telefone, horário e site, e confirmar a verificação (por e-mail, telefone ou cartão).",
+          "robots.txt: liberar o OAI-SearchBot (alimenta a busca) e o ChatGPT-User (abre as páginas quando alguém clica). O GPTBot é só treino de modelo; pode ficar bloqueado sem afetar a recomendação.",
+          `Testar no ChatGPT, em uma conversa nova, com a busca ligada e sem estar logado na conta da empresa: "${pergunta || alvo}". Clicar em "Fontes" e anotar os sites que ele usou: aparecer nesses sites é o atalho.`,
+          "Prazo: o Bing costuma indexar em 2 a 10 dias depois do envio; a resposta do ChatGPT muda em algumas semanas.",
         ] },
         { titulo: `Gemini: ${status("Gemini")}`, passos: [
-          "O Gemini responde com a busca do Google e o Perfil da Empresa no Google. É a IA que mais depende do SEO local tradicional.",
-          `Perfil da Empresa: categoria principal certa, categorias secundárias, serviços com a descrição${esp ? ` incluindo "${esp}"` : ""}, descrição com especialidade e cidade, fotos e horário.`,
-          "Avaliações recentes e respondidas (respeitando as regras do conselho da profissão, quando houver).",
-          "Google Search Console: verificar o site, enviar o sitemap e pedir indexação da página da especialidade.",
+          "De onde ele tira a resposta: o Gemini usa a busca do Google e o Google Maps. Para empresa local, o que mais pesa é o Perfil da Empresa no Google: é a IA que mais depende do SEO local.",
+          `Conferir se já está indexado: pesquisar site:${dom} no google.com e procurar o nome da empresa no Google Maps.`,
+          `Perfil da Empresa (business.google.com): categoria principal certa, categorias secundárias, lista de serviços com descrição${esp ? ` (incluindo "${esp}")` : ""}, descrição de até 750 caracteres com especialidade e cidade, horário, fotos reais e link do site.`,
+          "Avaliações recentes, com resposta a cada uma (respeitando as regras do conselho da profissão, quando houver): volume e frequência pesam na ordem do Maps, que é a mesma que o Gemini repete.",
+          "Google Search Console (search.google.com/search-console): verificar o domínio, enviar o sitemap.xml e usar \"Inspeção de URL\" > \"Solicitar indexação\" na página da especialidade.",
+          "No relatório \"Desempenho\" do Search Console, ver por quais buscas o site já aparece e reforçar essas palavras na página da especialidade.",
           "Posts semanais no Perfil da Empresa sobre a especialidade, com link para a página do site.",
-          `Testar no Gemini: "${pergunta || alvo}". Se aparecer o card do Maps de outra empresa, comparar perfis e avaliações com ela.`,
+          "robots.txt: liberar o Googlebot. O Google-Extended controla só o treino do Gemini; bloqueá-lo não tira a empresa das respostas com busca, mas não há motivo para bloquear.",
+          `Testar no Gemini (gemini.google.com) e no Modo IA do Google: "${pergunta || alvo}". Se aparecer o card do Maps de outra empresa, comparar perfil, categorias e avaliações com ela.`,
+          "Prazo: mudanças no Perfil da Empresa aparecem em dias; posição no Maps e no Gemini, em 4 a 12 semanas.",
         ] },
         { titulo: `Perplexity: ${status("Perplexity")}`, passos: [
-          "O Perplexity tem robô próprio (PerplexityBot) e mostra as fontes numeradas de cada resposta: dá para ver exatamente de onde ele tira as recomendações.",
-          "Liberar o PerplexityBot no robots.txt e no Cloudflare.",
-          `Fazer a pergunta "${pergunta || alvo}" no Perplexity e abrir as fontes numeradas. Conseguir aparecer nelas (diretório, lista, matéria) é o caminho mais rápido.`,
-          "Ter conteúdo recente e citável: artigos curtos com data de atualização, que respondem uma pergunta concreta do cliente.",
-          `Manter perfis completos nos diretórios do ramo (${diretorios}), que o Perplexity cita com frequência.`,
+          "De onde ele tira a resposta: o Perplexity tem índice próprio (robô PerplexityBot), complementado por buscadores, e mostra as fontes numeradas de cada resposta. Dá para ver exatamente quem ele está lendo.",
+          "Conferir se já está indexado: perguntar no Perplexity \"o que é " + ctx.negocio + " em " + cidade + "?\". Se ele não acha nada ou confunde com outra empresa, o site ainda não está no índice dele.",
+          "robots.txt: liberar o PerplexityBot (indexa) e o Perplexity-User (abre a página quando alguém pergunta). Se o site usa Cloudflare, desligar \"Bloquear bots de IA\" ou criar exceção para esses dois.",
+          `Fazer a pergunta "${pergunta || alvo}" e abrir cada fonte numerada. Anotar o tipo de fonte (diretório, lista \"melhores de\", matéria, Reddit, site de concorrente) e conseguir entrar nas mesmas.`,
+          `Perfis completos nos diretórios do ramo (${diretorios}), com o mesmo nome, endereço e telefone do Google: o Perplexity cita muito esse tipo de página.`,
+          "Conteúdo recente e citável no site: artigos curtos com data de atualização visível, título em forma de pergunta do cliente e resposta direta no primeiro parágrafo.",
+          "Prazo: quando a página entra numa fonte que ele já cita, a mudança aparece em dias; o índice próprio leva algumas semanas.",
         ] },
         { titulo: `Claude: ${status("Claude")}`, passos: [
-          "A busca na web do Claude usa um buscador parceiro (hoje o Brave Search) e o robô Claude-SearchBot.",
-          "Liberar Claude-SearchBot e ClaudeBot no robots.txt.",
-          `Pesquisar "${ctx.negocio}" e "${alvo}" no search.brave.com: se o site não aparece, conseguir links a partir de sites já conhecidos (diretórios, portais da cidade) acelera a indexação.`,
-          "Página Sobre completa e perfis com o mesmo nome em várias fontes: o Claude cruza fontes e evita recomendar quem aparece em uma só.",
-          `Testar no Claude com a busca ligada: "${pergunta || alvo}".`,
+          "De onde ele tira a resposta: a busca na web do Claude usa o Brave Search como buscador e o robô Claude-SearchBot para ler as páginas. Quem não está no Brave raramente aparece.",
+          `Conferir se já está indexado: pesquisar "${ctx.negocio}" e "${alvo}" em search.brave.com.`,
+          "O Brave não tem painel para webmasters nem envio de sitemap: ele descobre sites pelos links e pela navegação dos usuários do navegador Brave. O caminho é ter links vindos de sites que ele já conhece (diretórios, portais e guias da cidade, parceiros, perfis em redes).",
+          "robots.txt: liberar o Claude-SearchBot (busca) e o Claude-User (abre a página a pedido do usuário). O ClaudeBot é treino; liberar não atrapalha.",
+          "Página \"Sobre\" completa (quem atende, formação, especialidade, cidade, endereço) e o mesmo nome em várias fontes: o Claude cruza fontes e evita recomendar quem aparece em uma só.",
+          `Testar no Claude (claude.ai) com a busca na web ligada: "${pergunta || alvo}". Ver os links citados e conseguir aparecer neles.`,
+          "Prazo: depende de o Brave encontrar o site; com links de diretórios e portais, de 2 a 6 semanas.",
         ] },
       ],
       ferramentas: ["Perfil da Empresa no Google", "Google Search Console", "Bing Webmaster Tools", "Bing Places for Business", "IndexNow", "Gerador de schema.org", "Brave Search (teste)", "ChatGPT, Gemini, Perplexity e Claude (teste mensal)"],
