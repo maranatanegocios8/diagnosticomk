@@ -395,9 +395,37 @@ export function normalizarTiktok(items: any[]) {
 // linhas de lugar (o vortex_data grava uma linha de diagnóstico, sem lugar, quando a busca não acha nada)
 const ehLugar = (x: any) => x && x.title && !x.isDiagnostic && x.isPlace !== false && x.recordType !== "run-diagnostic";
 // campos de cada avaliação: aceitamos os nomes dos dois robôs (vortex_data e o anterior)
-const dataAval = (r: any) => r?.publishedAtDate || r?.publishedAt || r?.date || r?.isoDate || r?.createdAt || r?.time || null;
-const notaAval = (r: any) => Number(r?.stars ?? r?.rating ?? r?.score ?? 0);
-const respostaAval = (r: any) => String(r?.responseFromOwnerText || r?.ownerResponse?.text || (typeof r?.ownerResponse === "string" ? r.ownerResponse : "") || r?.responseFromOwner?.text || r?.response?.text || r?.reply?.text || "").trim();
+// o vortex_data não documenta os nomes dentro de cada avaliação: além dos nomes conhecidos, procuramos pelo jeito do campo
+const RESP_CHAVE = /owner|repl|respon|answer/i;
+const paraData = (v: any): string | null => {
+  if (v == null || v === "") return null;
+  if (typeof v === "number") return new Date(v < 1e12 ? v * 1000 : v).toISOString();   // epoch em segundos ou ms
+  const s = String(v);
+  return /^\d{4}-\d{2}-\d{2}/.test(s) && !isNaN(Date.parse(s)) ? s : null;
+};
+const dataAval = (r: any): string | null => {
+  const conhecida = paraData(r?.publishedAtDate || r?.publishedAt || r?.date || r?.isoDate || r?.createdAt || r?.time);
+  if (conhecida || !r || typeof r !== "object") return conhecida;
+  for (const [k, v] of Object.entries(r)) if (/date|time|publish|created/i.test(k) && !RESP_CHAVE.test(k)) { const d = paraData(v); if (d) return d; }
+  return null;
+};
+const notaAval = (r: any) => {
+  const n = Number(r?.stars ?? r?.rating ?? r?.score ?? r?.reviewRating);
+  if (n > 0) return n;
+  for (const [k, v] of Object.entries(r || {})) if (/star|rating|score/i.test(k) && Number(v) > 0 && Number(v) <= 5) return Number(v);
+  return 0;
+};
+const textoDe = (v: any): string => typeof v === "string" ? v : v && typeof v === "object" ? String(v.text ?? v.responseText ?? v.content ?? v.body ?? "") : "";
+const respostaAval = (r: any): string => {
+  const conhecida = String(r?.responseFromOwnerText || textoDe(r?.ownerResponse) || textoDe(r?.responseFromOwner) || textoDe(r?.response) || textoDe(r?.reply) || "").trim();
+  if (conhecida || !r || typeof r !== "object") return conhecida;
+  for (const [k, v] of Object.entries(r)) if (RESP_CHAVE.test(k) && !/date|time|url|id$/i.test(k)) { const t = textoDe(v).trim(); if (t) return t; }
+  return "";
+};
+// nomes dos campos de uma avaliação (para conferir o formato do robô; sem o conteúdo)
+const camposDe = (r: any) => r && typeof r === "object"
+  ? Object.entries(r).map(([k, v]) => v && typeof v === "object" && !Array.isArray(v) ? `${k}{${Object.keys(v).join(",")}}` : k).join(",").slice(0, 400)
+  : null;
 
 export function normalizarMapsNegocio(items: any[], negocioInformado: string, viaLink: boolean) {
   const p = melhorLugar(items, negocioInformado) ?? (items || []).find(ehLugar);
@@ -405,6 +433,7 @@ export function normalizarMapsNegocio(items: any[], negocioInformado: string, vi
   const reviews: any[] = Array.isArray(p.reviews) ? p.reviews : [];
   const dias = reviews.map((r) => diasDesde(dataAval(r))).filter((d): d is number => d !== null);
   const comResposta = reviews.filter((r) => respostaAval(r).length > 0).length;
+  const temResposta = reviews.some((r) => r && typeof r === "object" && Object.keys(r).some((k) => RESP_CHAVE.test(k)));
   const negSemResp = reviews.filter((r) => notaAval(r) > 0 && notaAval(r) <= 3 && !respostaAval(r)).length;
   const ultima = [...reviews].sort((a, b) => Date.parse(dataAval(b) || 0) - Date.parse(dataAval(a) || 0))[0];
   const horario = (Array.isArray(p.openingHours) && p.openingHours.length > 0) || !!(p.openingHoursToday && p.openingHoursToday.hours);
@@ -432,8 +461,10 @@ export function normalizarMapsNegocio(items: any[], negocioInformado: string, vi
     ultima_avaliacao_dias: dias.length ? Math.min(...dias) : null,
     ultima_avaliacao_data: dataCurta(dataAval(ultima)),
     avaliacoes_30d: dias.filter((d) => d <= 30).length,
-    taxa_resposta_pct: reviews.length ? Math.round((comResposta / reviews.length) * 100) : null,
-    negativas_sem_resposta: negSemResp,
+    // o vortex_data não traz a resposta do dono em cada avaliação: sem esse campo não dá para dizer que "0% têm resposta"
+    taxa_resposta_pct: reviews.length && temResposta ? Math.round((comResposta / reviews.length) * 100) : null,
+    negativas_sem_resposta: temResposta ? negSemResp : null,
+    campos_aval: camposDe(reviews[0]),
   };
 }
 
