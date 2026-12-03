@@ -14,7 +14,7 @@ export type RespostaIA = {
   trecho?: string;            // começo da resposta, para conferência interna (fica só no banco)
   custo_usd?: number | null;  // custo real informado pelo OpenRouter
 };
-export type PresencaIA = { consultado: true; em: string; respostas: RespostaIA[] } | { pulado: true };
+export type PresencaIA = { consultado: true; em: string; pergunta: string; especialidade: string | null; respostas: RespostaIA[] } | { pulado: true };
 
 // O modelo mais barato de cada IA que faz busca na web pelo OpenRouter (preços de dezembro/2026).
 // Gemini usa a busca do próprio Google ("native"); ChatGPT e Claude usam a busca nativa de cada um; o Perplexity já busca sozinho.
@@ -116,8 +116,22 @@ async function perguntar(cfg: typeof IAS[number], pergunta: string, alvo: { nego
 export async function verificarPresencaIA(p: { negocio: string; segmento: string; cidade: string; site?: string | null; instagram?: string | null }, chave: string): Promise<PresencaIA> {
   if (!chave) return { pulado: true };
   // a pergunta que um cliente faria, sem citar a empresa (senão a IA a "encontra" à força)
-  const pergunta = `Estou em ${p.cidade}. Quais são as melhores opções de ${p.segmento.toLowerCase()} na minha cidade? ` +
-    `Liste até 5 empresas pelo nome, uma por linha, numeradas, com uma frase curta sobre cada uma.`;
+  // a pergunta que o cliente dessa empresa faria: com a especialidade, quando o nome diz qual é
+  const esp = especialidadeDe(p.negocio);
+  const pergunta = esp
+    ? `Estou em ${p.cidade} e procuro um profissional ou empresa de ${p.segmento.toLowerCase()} especialista em ${esp}. Quem você recomenda? ` +
+      `Liste até 5 opções pelo nome, uma por linha, numeradas, com uma frase curta sobre cada uma.`
+    : `Estou em ${p.cidade}. Quais são as melhores opções de ${p.segmento.toLowerCase()} na minha cidade? ` +
+      `Liste até 5 empresas pelo nome, uma por linha, numeradas, com uma frase curta sobre cada uma.`;
   const respostas = await Promise.all(IAS.map((cfg) => perguntar(cfg, pergunta, { negocio: p.negocio, segmento: p.segmento, site: p.site, instagram: p.instagram }, chave)));
-  return { consultado: true, em: new Date().toISOString(), respostas };
+  return { consultado: true, em: new Date().toISOString(), pergunta, especialidade: esp, respostas };
+}
+
+// "Karol Moreno Psicóloga Especialista em Borderline e DBT" -> "borderline e DBT"
+export function especialidadeDe(negocio: string): string | null {
+  const m = negocio.match(/\b(?:especialista|especializad[ao]s?|especialidade|foco|focad[ao]s?|refer[eê]ncia)\s+(?:em|no|na|nos|nas|de)\s+(.{3,70})$/i);
+  if (!m) return null;
+  const e = m[1].replace(/[|•·–—-].*$/, "").replace(/[.,;:!]+$/, "").trim();
+  // mantém siglas (DBT, TCC, TEA) e deixa o resto em minúsculas
+  return e ? e.split(/\s+/).map((w) => (/^[A-ZÀ-Ú0-9]{2,6}$/.test(w) ? w : w.toLowerCase())).join(" ") : null;
 }

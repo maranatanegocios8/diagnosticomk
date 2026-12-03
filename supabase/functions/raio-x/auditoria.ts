@@ -794,7 +794,7 @@ export function auditar(d: any, respostas: Record<string, string>, ctx: { negoci
       : `${x.ia}: não citou${x.citados.length ? `; recomendou ${juntar(x.citados.slice(0, 3))}` : ""}.`;
     const semResp = (pia.respostas || []).filter((x: any) => x.citou === null).map((x: any) => x.ia);
     area({ chave: "ia", grupo: "ia", nome: "Presença nos chats de IA", nota,
-      encontrei: `Perguntamos a ${pl(iaResp.length, "IA", "IAs")} com busca na web: "Quais são as melhores opções de ${ramo} em ${ctx.cidade}?". ` +
+      encontrei: `Perguntamos a ${pl(iaResp.length, "IA", "IAs")} com busca na web, como um cliente perguntaria: "${String(pia.pergunta || `Quais são as melhores opções de ${ramo} em ${ctx.cidade}?`).split(" Liste")[0]}". ` +
         `${ctx.negocio} aparece em ${cit.length} de ${iaResp.length}. ${iaResp.map(linha).join(" ")}` +
         (semResp.length ? ` Não conseguimos consultar: ${juntar(semResp)}.` : ""),
       fazer: "Para as IAs recomendarem a empresa: Perfil do Google completo, com avaliações recentes e respondidas; site com nome, endereço, serviços e dados estruturados (schema LocalBusiness); as mesmas informações em todos os canais; e menções em sites, guias e listas da cidade, que são as fontes que as IAs consultam." });
@@ -946,7 +946,7 @@ export function auditar(d: any, respostas: Record<string, string>, ctx: { negoci
     const citIA = iaResp.filter((x) => x.citou);
     const outros = [...new Set(iaResp.flatMap((x) => x.citou ? [] : x.citados))].slice(0, 3);
     if (!citIA.length) rev.push({ valor: `0 de ${iaResp.length}`, rotulo: "IAs recomendam você", peso: 86,
-      texto: `Quando alguém pede ${ctx.segmento.toLowerCase()} em ${cidadeCurta} a ${juntar(iaResp.map((x) => x.ia))}, ${outros.length ? `as respostas citam ${juntar(outros)}` : "as respostas citam outras empresas"}, mas não ${ctx.negocio}.` });
+      texto: `Quando alguém pede ${ctx.segmento.toLowerCase()}${pia.especialidade ? ` especialista em ${pia.especialidade}` : ""} em ${cidadeCurta} a ${juntar(iaResp.map((x) => x.ia))}, ${outros.length ? `as respostas citam ${juntar(outros)}` : "as respostas citam outras empresas"}, mas não ${ctx.negocio}.` });
     else if (citIA.length < iaResp.length) rev.push({ valor: `${citIA.length} de ${iaResp.length}`, rotulo: "IAs recomendam você", peso: 60,
       texto: `${juntar(citIA.map((x) => x.ia))} ${citIA.length === 1 ? "cita" : "citam"} a empresa; ${juntar(iaResp.filter((x) => !x.citou).map((x) => x.ia))} ainda não.` });
   }
