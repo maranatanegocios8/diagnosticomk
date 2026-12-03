@@ -11,6 +11,8 @@ export type RespostaIA = {
   posicao: number | null;     // posição na lista (1 = primeira)
   citados: string[];          // as empresas que a IA recomendou (até 5)
   erro?: string;
+  trecho?: string;            // começo da resposta, para conferência interna (fica só no banco)
+  custo_usd?: number | null;  // custo real informado pelo OpenRouter
 };
 export type PresencaIA = { consultado: true; em: string; respostas: RespostaIA[] } | { pulado: true };
 
@@ -25,14 +27,37 @@ const IAS: { ia: string; modelo: string; motor: "native" | null }[] = [
 
 const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
+// limpa o markdown do começo da linha: "### 1. **Nome**", "**1. Nome**", "- **Nome**"
+const semMarcas = (l: string) => l.replace(/^\s*#{1,6}\s*/, "").replace(/^\s*\*\*(?=\d)/, "").trim();
+const ehItem = (l: string) => /^(\d+\s*[.)º°-]|[-*•])\s*\S/.test(semMarcas(l));
+
 // tira da linha só o nome da empresa: "1. **Barbearia X** – centro, ótima…" -> "Barbearia X"
 function nomeDaLinha(l: string): string {
-  return l.replace(/^\s*(\d+[.)-]|[-*•])\s*/, "").replace(/\*\*/g, "").replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
-    .split(/\s+[–—-]\s+|:\s|\s\(|\s\|/)[0].trim().slice(0, 80);
+  return semMarcas(l).replace(/^(\d+\s*[.)º°-]|[-*•])\s*/, "").replace(/\*\*/g, "").replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
+    .split(/\s+[–—-]\s+|:\s|\s\(|\s\|/)[0].replace(/[:.]$/, "").trim().slice(0, 80);
 }
 
-function analisar(texto: string, citacoes: string[], alvo: { negocio: string; site?: string | null; instagram?: string | null }) {
-  const linhas = texto.split(/\n+/).filter((l) => /^\s*(\d+[.)-]|[-*•])\s+\S/.test(l));
+// palavras que não identificam uma empresa (aparecem no nome de várias): ficam de fora da comparação
+const GENERICAS = new Set(("de da do das dos e em a o para com sua seu the and ltda me eireli epp sa clinica clinicas centro instituto espaco studio estudio " +
+  "consultorio grupo casa loja agencia escritorio servicos especialista especializada especializado atendimento psicologa psicologo " +
+  "psicologia medico medica dra dr doutora doutor odontologia dentista advocacia advogado advogada contabilidade barbearia salao estetica " +
+  "academia restaurante pet shop marketing digital oficina auto imoveis imobiliaria cidade").split(/\s+/));
+const palavras = (s: string, extra: Set<string>) => [...new Set(norm(s).replace(/[^a-z0-9 ]/g, " ").split(/\s+/)
+  .filter((w) => w.length > 1 && !GENERICAS.has(w) && !extra.has(w)))];
+
+// o nome listado pela IA é desta empresa? compara só as palavras que identificam (ex.: "karol", "moreno"),
+// ignorando o ramo e termos comuns, para nomes longos ("Karol Moreno Psicóloga Especialista em…") baterem com "Karol Moreno"
+function mesmoNome(negocio: string, listado: string, segmento = ""): boolean {
+  const doRamo = new Set(norm(segmento).split(/\W+/));
+  const A = palavras(negocio, doRamo), B = palavras(listado, doRamo);
+  if (!A.length || !B.length) return semelhancaNomes(negocio, listado) >= 0.9 && semelhancaNomes(negocio, listado, "jaccard") >= 0.6;
+  const comuns = B.filter((w) => A.includes(w)).length;
+  // todas as palavras próprias do nome listado estão no nome da empresa (e são pelo menos 2, ou o nome todo tem 1 só)
+  return comuns === B.length && (comuns >= 2 || A.length === 1);
+}
+
+function analisar(texto: string, citacoes: string[], alvo: { negocio: string; segmento?: string; site?: string | null; instagram?: string | null }) {
+  const linhas = texto.split(/\n+/).filter(ehItem);
   const citados = linhas.map(nomeDaLinha).filter((n) => n.length > 1).slice(0, 8);
   const host = hostDe(alvo.site || "");
   const handle = (alvo.instagram || "").replace(/^@/, "").toLowerCase();
@@ -41,23 +66,23 @@ function analisar(texto: string, citacoes: string[], alvo: { negocio: string; si
     const t = norm(linha);
     if (host && t.includes(host.toLowerCase())) return true;
     if (handle && handle.length > 3 && t.includes(handle)) return true;
-    const nome = nomeDaLinha(linha);
-    return semelhancaNomes(alvo.negocio, nome) >= 0.75 && semelhancaNomes(alvo.negocio, nome, "jaccard") >= 0.5;
+    return mesmoNome(alvo.negocio, nomeDaLinha(linha), alvo.segmento);
   };
   let posicao: number | null = null;
   linhas.forEach((l, i) => { if (posicao === null && bateLinha(l)) posicao = i + 1; });
-  // citada fora da lista: nome completo no texto, ou o site entre as fontes que a IA usou
-  const nomeNoTexto = norm(alvo.negocio).trim().length > 3 && norm(texto).includes(norm(alvo.negocio).trim());
-  const citou = posicao !== null || nomeNoTexto || (!!host && citacoes.some((u) => (hostDe(u) || "") === host));
+  // fora da lista, só conta se o site da empresa estiver entre as fontes que a IA usou (nome "contido" em outro nome não conta)
+  const citou = posicao !== null || (!!host && citacoes.some((u) => (hostDe(u) || "") === host));
   return { citou, posicao, citados: citados.slice(0, 5) };
 }
 
-async function perguntar(cfg: typeof IAS[number], pergunta: string, alvo: { negocio: string; site?: string | null; instagram?: string | null }, chave: string): Promise<RespostaIA> {
+async function perguntar(cfg: typeof IAS[number], pergunta: string, alvo: { negocio: string; segmento?: string; site?: string | null; instagram?: string | null }, chave: string): Promise<RespostaIA> {
   const corpo: Record<string, unknown> = {
     model: cfg.modelo,
     messages: [{ role: "user", content: pergunta }],
-    max_tokens: 700,
+    max_tokens: 1500,                                      // modelos que raciocinam gastam parte disso antes de responder
+    reasoning: { effort: "low" },                          // raciocínio curto: mais barato e sobra espaço para a resposta
     web_search_options: { search_context_size: "low" },   // contexto de busca menor = busca mais barata
+    usage: { include: true },                              // o OpenRouter devolve o custo real da chamada
   };
   if (cfg.motor) corpo.plugins = [{ id: "web", engine: cfg.motor, max_results: 5 }];
   try {
@@ -68,11 +93,14 @@ async function perguntar(cfg: typeof IAS[number], pergunta: string, alvo: { nego
       signal: AbortSignal.timeout(40_000),
     });
     const j = await r.json().catch(() => null);
-    if (!r.ok || !j?.choices?.[0]) return { ia: cfg.ia, modelo: cfg.modelo, citou: null, posicao: null, citados: [], erro: String(j?.error?.message || `HTTP ${r.status}`).slice(0, 160) };
+    const custo_usd = typeof j?.usage?.cost === "number" ? j.usage.cost : null;
+    const falha = (erro: string) => ({ ia: cfg.ia, modelo: cfg.modelo, citou: null, posicao: null, citados: [], erro: erro.slice(0, 200), custo_usd, trecho: JSON.stringify(j ?? {}).slice(0, 400) });
+    if (!r.ok || !j?.choices?.[0]) return falha(String(j?.error?.message || j?.error || `HTTP ${r.status} sem resposta`));
     const msg = j.choices[0].message || {};
     const texto = String(msg.content || "");
+    if (!texto.trim()) return falha(`resposta vazia (${j.choices[0].finish_reason || "?"})`);
     const citacoes = (Array.isArray(msg.annotations) ? msg.annotations : []).map((a: any) => a?.url_citation?.url).filter(Boolean);
-    return { ia: cfg.ia, modelo: cfg.modelo, ...analisar(texto, citacoes, alvo) };
+    return { ia: cfg.ia, modelo: cfg.modelo, ...analisar(texto, citacoes, alvo), trecho: texto.slice(0, 600), custo_usd };
   } catch (e) {
     return { ia: cfg.ia, modelo: cfg.modelo, citou: null, posicao: null, citados: [], erro: String((e as Error).message).slice(0, 160) };
   }
@@ -83,6 +111,6 @@ export async function verificarPresencaIA(p: { negocio: string; segmento: string
   // a pergunta que um cliente faria, sem citar a empresa (senão a IA a "encontra" à força)
   const pergunta = `Estou em ${p.cidade}. Quais são as melhores opções de ${p.segmento.toLowerCase()} na minha cidade? ` +
     `Liste até 5 empresas pelo nome, uma por linha, numeradas, com uma frase curta sobre cada uma.`;
-  const respostas = await Promise.all(IAS.map((cfg) => perguntar(cfg, pergunta, { negocio: p.negocio, site: p.site, instagram: p.instagram }, chave)));
+  const respostas = await Promise.all(IAS.map((cfg) => perguntar(cfg, pergunta, { negocio: p.negocio, segmento: p.segmento, site: p.site, instagram: p.instagram }, chave)));
   return { consultado: true, em: new Date().toISOString(), respostas };
 }
