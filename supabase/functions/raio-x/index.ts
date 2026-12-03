@@ -18,6 +18,12 @@ import {
 import { auditar, ROTULOS_RESPOSTAS } from "./auditoria.ts";
 import { LOGO_EMAIL_PNG_BASE64 } from "./logo_email.ts";
 import { qualificar } from "./qualificacao.ts";
+import { verificarPresencaIA } from "./ia.ts";
+
+// tarefas que continuam depois da resposta (Supabase Edge Runtime)
+declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void } | undefined;
+// presença em chats de IA (ChatGPT, Gemini, Perplexity, Claude) pelo OpenRouter; sem a chave, a verificação não roda
+const OPENROUTER_API_KEY = Deno.env.get("OPENROUTER_API_KEY") ?? "";
 
 const env = (k: string, d = "") => Deno.env.get(k) ?? d;
 
@@ -248,6 +254,11 @@ async function iniciar(req: Request) {
     respostas, apify_runs: runs, ip, user_agent: txt(req.headers.get("user-agent"), 300) || null, utm, pagina_url: paginaUrl,
   }).select("*").single();
   if (error) throw error;
+  // pergunta às IAs em segundo plano, junto com os robôs da Apify
+  if (OPENROUTER_API_KEY) {
+    const tarefa = rodarIA(data).catch((e) => console.error("ia", e));
+    if (typeof EdgeRuntime !== "undefined" && EdgeRuntime?.waitUntil) EdgeRuntime.waitUntil(tarefa);
+  }
   // avisa a equipe na hora: lead respondido em minutos fecha muito mais
   avisarEquipe("lead_novo", data);
   return json(req, { id: data.id, link: linkDe(data), email: !!RESEND_API_KEY });
@@ -376,6 +387,17 @@ async function avancar(req: Request, u: URL) {
   return json(req, { ok: true });
 }
 
+// ---------------- presença em IA: roda em paralelo e avisa como se fosse mais um robô ----------------
+async function rodarIA(row: any) {
+  const ia = await verificarPresencaIA(
+    { negocio: row.negocio, segmento: row.segmento, cidade: row.cidade, site: row.site, instagram: row.instagram },
+    OPENROUTER_API_KEY,
+  );
+  await db.from(TABELA).update({ ia }).eq("id", row.id);
+  // se os robôs já terminaram, é este aviso que monta o relatório
+  try { await processar(row.id, true); } catch (e) { console.error("ia processar", e); }
+}
+
 // ---------------- GET ?interno: plano de ação completo, só para a equipe ----------------
 // Pede o ID do diagnóstico e a chave da equipe (secret INTERNO_CHAVE), enviada no cabeçalho x-chave-interna.
 // Recalcula a auditoria a partir dos dados salvos: funciona também para diagnósticos feitos antes desta consulta existir.
@@ -480,6 +502,9 @@ async function processar(id: string, forcar = false): Promise<Record<string, unk
       if (progresso.site === "rodando") return { id, status: "processando", etapa: "coletando", progresso };
     }
 
+    // a consulta às IAs também precisa terminar (ela avisa sozinha); depois de 2 minutos segue sem ela
+    const iaPendente = !!OPENROUTER_API_KEY && row.ia == null && agora - Date.parse(row.created_at) < 120_000;
+    progresso.ia = !OPENROUTER_API_KEY ? "pulado" : iaPendente ? "rodando" : "ok";
     const todos = Object.values(progresso).every((p) => p !== "rodando" && p !== "aguardando");
     const estourou = agora - Date.parse(row.created_at) > TEMPO_MAX_ROBOS_MS;
     if (!todos && !estourou) {
@@ -544,6 +569,7 @@ async function montar(row: any, runs: Record<string, RunRef>) {
     dados.site = !rs || rs.pulado
       ? { tem_site: false, tipo: rs?.tipo || null, url: rs?.url || null, origem: rs?.origem || null }
       : normalizarSite(st.itens, rs);
+    dados.ia = row.ia ?? { pulado: true };
 
     const ctx = { negocio: row.negocio, segmento: row.segmento, cidade: row.cidade };
     // o plano interno (passo a passo) NÃO entra no resultado: o resultado é o que o lead vê. A equipe o recalcula pela consulta interna.

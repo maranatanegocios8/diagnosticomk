@@ -1451,6 +1451,7 @@ body:not([data-tela="t-capa"]) .cookies .ck-longo{display:none}
       <li data-k="instagram"><span class="st"></span>Lendo o seu Instagram<em></em></li>
       <li data-k="tiktok"><span class="st"></span>Lendo o seu TikTok<em></em></li>
       <li data-k="site"><span class="st"></span>Lendo o seu site<em></em></li>
+      <li data-k="ia"><span class="st"></span>Perguntando ao ChatGPT, Gemini, Perplexity e Claude<em></em></li>
       <li data-k="rel"><span class="st"></span>Montando o seu relatório<em></em></li>
     </ul>
     <p class="fato" id="fato"></p>
@@ -2796,14 +2797,14 @@ function iniciarAnalise(corpo) {
   tCron = setInterval(() => { const s = Math.floor((Date.now() - t0) / 1000); $("#tempo").textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; }, 1000);
   let i = 0; const f = $("#fato"); f.innerHTML = FATOS[0];
   tFato = setInterval(() => { f.style.opacity = 0; setTimeout(() => { i = (i + 1) % FATOS.length; f.innerHTML = FATOS[i]; f.style.opacity = 1; }, 400); }, 7500);
-  pintar({ google: "rodando", concorrentes: "rodando", instagram: corpo && !corpo.instagram ? "pulado" : "rodando", tiktok: corpo && !corpo.tiktok ? "pulado" : "rodando", site: corpo && corpo.site ? "rodando" : "aguardando", rel: "aguardando" });
+  pintar({ google: "rodando", concorrentes: "rodando", instagram: corpo && !corpo.instagram ? "pulado" : "rodando", tiktok: corpo && !corpo.tiktok ? "pulado" : "rodando", site: corpo && corpo.site ? "rodando" : "aguardando", ia: "rodando", rel: "aguardando" });
 }
 function pintar(p) {
   let feitas = 0, rodando = 0;
   $$("#etapas li").forEach((li) => {
     const s = p[li.dataset.k] || "aguardando";
     li.className = s === "aguardando" ? "" : s;
-    li.querySelector("em").textContent = s === "pulado" ? (li.dataset.k === "site" ? "sem site" : "não informado") : s === "falhou" ? "indisponível" : "";
+    li.querySelector("em").textContent = s === "pulado" ? (li.dataset.k === "site" ? "sem site" : li.dataset.k === "ia" ? "não verificado" : "não informado") : s === "falhou" ? "indisponível" : "";
     if (s === "ok" || s === "pulado" || s === "falhou") feitas++; else if (s === "rodando") rodando++;
   });
   const total = $$("#etapas li").length;
@@ -2813,8 +2814,8 @@ function pintar(p) {
   $("#arco-a").style.strokeDashoffset = 527.8 * (1 - pctAnalise / 100);
 }
 function progressoDe(j) {
-  const p = Object.assign({ google: "rodando", concorrentes: "rodando", instagram: "rodando", tiktok: "rodando", site: "aguardando" }, j.progresso || {});
-  if (j.etapa !== "coletando") for (const k of ["google", "concorrentes", "instagram", "tiktok", "site"]) if (p[k] === "rodando" || p[k] === "aguardando") p[k] = "ok";
+  const p = Object.assign({ google: "rodando", concorrentes: "rodando", instagram: "rodando", tiktok: "rodando", site: "aguardando", ia: "rodando" }, j.progresso || {});
+  if (j.etapa !== "coletando") for (const k of ["google", "concorrentes", "instagram", "tiktok", "site", "ia"]) if (p[k] === "rodando" || p[k] === "aguardando") p[k] = "ok";
   p.rel = j.etapa === "montando" ? "rodando" : "aguardando";
   return p;
 }
@@ -2826,7 +2827,7 @@ async function acompanhar(id) {
       if (r.status === 429) { await esperar(CONFIG.INTERVALO_MS * 3); continue; } // limite de consultas: só espera um pouco mais e segue
       const j = await r.json(); falhas = 0;
       if (r.status === 404) return erro("Não encontramos esse Diagnóstico MK. Comece um novo pelo botão abaixo.");
-      if (j.status === "pronto") { pintar({ google: "ok", concorrentes: "ok", instagram: "ok", tiktok: "ok", site: "ok", rel: "ok" }); vibrar([12, 60, 12]); await esperar(700); return renderizar(j.resultado); }
+      if (j.status === "pronto") { pintar({ google: "ok", concorrentes: "ok", instagram: "ok", tiktok: "ok", site: "ok", ia: "ok", rel: "ok" }); vibrar([12, 60, 12]); await esperar(700); return renderizar(j.resultado); }
       if (j.status === "erro") return erro(j.erro);
       pintar(progressoDe(j));
     } catch { if (++falhas > 6) return erro("A conexão caiu. Abra esta página de novo: a análise continua de onde parou."); }
@@ -2965,6 +2966,7 @@ function relatorioHTML(R) {
     ${secaoAreas("Instagram por área", "Da nota mais baixa para a mais alta. Bom: 8 a 10 · Razoável: 6 a 7 · Atenção: 4 a 5 · Ruim: abaixo de 4.", R.areas_instagram, true)}
     ${secaoAreas("Google", "Como a empresa aparece no Google e no Maps.", R.areas_google, !(R.areas_instagram || []).length)}
     ${secaoAreas("Site e conexão entre os canais", "Como o site, o Google e as redes trabalham juntos.", R.areas_site, false)}
+    ${secaoAreas("Chats de IA", "Se ChatGPT, Gemini, Perplexity e Claude recomendam a empresa quando alguém pede o seu serviço na sua cidade.", R.areas_ia, false)}
     ${secaoAreas("TikTok e atendimento", "Alcance em vídeo e como os contatos viram clientes.", R.areas_outros, false)}
 
     <section class="rel-sec quebra">
@@ -3139,7 +3141,7 @@ async function demoRodar(c) {
     { etapa: "montando", progresso: { google: "ok", concorrentes: "ok", instagram: ig, tiktok: tt, site: "ok" } },
   ];
   for (const s of seq) { pintar(progressoDe(s)); await esperar(1600); }
-  pintar({ google: "ok", concorrentes: "ok", instagram: ig, tiktok: tt, site: "ok", rel: "ok" }); vibrar([12, 60, 12]); await esperar(500);
+  pintar({ google: "ok", concorrentes: "ok", instagram: ig, tiktok: tt, site: "ok", ia: "ok", rel: "ok" }); vibrar([12, 60, 12]); await esperar(500);
   renderizar(demoResultado(c));
 }
 

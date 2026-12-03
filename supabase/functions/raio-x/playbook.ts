@@ -508,6 +508,28 @@ export function guiaDaAcao(titulo: string, ctx: Ctx, d: any, et: Etica | null): 
     tempo: "1 hora.",
   };
 
+  // ======================= CHATS DE IA =======================
+  if (/^Aparecer nas respostas das IAs/.test(t)) {
+    const resp: any[] = Array.isArray(d?.ia?.respostas) ? d.ia.respostas.filter((x: any) => x.citou !== null) : [];
+    const outros = [...new Set(resp.flatMap((x) => (x.citou ? [] : x.citados)))].slice(0, 4);
+    return {
+      objetivo: `Ser citado quando alguém pergunta ao ChatGPT, Gemini, Perplexity ou Claude por "${ramo}" em ${cidade} (hoje: ${resp.filter((x) => x.citou).length} de ${resp.length} IAs${outros.length ? `; citam ${outros.join(", ")}` : ""}).`,
+      passos: [
+        "Perfil do Google 100% completo (categoria, serviços com descrição, horário, fotos) e com avaliações recentes respondidas: é a fonte que Gemini e ChatGPT mais usam para negócio local.",
+        `Site com uma página clara de quem é ${ctx.negocio}: nome igual ao do Google, endereço, bairros atendidos, serviços, preço ou faixa de preço quando permitido, perguntas frequentes.`,
+        "Dados estruturados no site (schema.org LocalBusiness com nome, endereço, telefone, horário, avaliação e sameAs para Instagram e Google).",
+        "Publicar um arquivo llms.txt no site resumindo a empresa, serviços, cidade e diferenciais (as IAs leem esse formato).",
+        "Mesmo nome, endereço e telefone em todos os canais e diretórios (Google, Instagram, Facebook, Apontador, guias locais).",
+        `Ser citado em fontes que as IAs consultam: listas "melhores ${ramo} em ${cidade}", portais e blogs da cidade, parcerias e imprensa local.`,
+        "Repetir a pergunta nas 4 IAs todo mês e anotar quem aparece (o diagnóstico faz isso automaticamente).",
+      ],
+      ferramentas: ["Perfil da Empresa no Google", "Gerador de schema LocalBusiness", "Google Search Console", "ChatGPT, Gemini, Perplexity e Claude (teste mensal)"],
+      meta: "Aparecer em pelo menos 2 das 4 IAs em 90 dias e em todas em 6 meses.",
+      tempo: "4 a 8 horas de ajustes iniciais + 2 horas por mês.",
+      cuidados: etica.length ? etica : undefined,
+    };
+  }
+
   // ======================= TIKTOK E ATENDIMENTO =======================
   if (/^Postar no TikTok/.test(t)) return {
     objetivo: "Alcançar gente nova da cidade reaproveitando os Reels, sem trabalho extra.",

@@ -180,7 +180,7 @@ details[open] .seta{transform:rotate(90deg)}
 <script>
 const API_URL = "https://bbsxehjrfoxbfvhtlvbo.supabase.co/functions/v1/raio-x";
 const COR = { "Bom": "#22C55E", "Razoável": "#EAB308", "Atenção": "#F97316", "Ruim": "#EF4444", "Não analisado": "#6B7280" };
-const GRUPO = { google: "Google", instagram: "Instagram", site: "Site e conexão", tiktok: "TikTok", atendimento: "Atendimento" };
+const GRUPO = { google: "Google", instagram: "Instagram", site: "Site e conexão", ia: "Chats de IA", tiktok: "TikTok", atendimento: "Atendimento" };
 const PRAZOS = ["Hoje", "Esta semana", "7 dias", "15 dias", "Mensal"];
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));

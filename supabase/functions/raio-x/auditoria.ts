@@ -7,7 +7,7 @@ import { guiaDaAcao } from "./playbook.ts";
 export type Faixa = "bom" | "razoavel" | "atencao" | "ruim" | "cinza";
 export type Area = {
   chave: string;
-  grupo: "instagram" | "google" | "site" | "tiktok" | "atendimento";
+  grupo: "instagram" | "google" | "site" | "tiktok" | "atendimento" | "ia";
   nome: string;
   nota: number | null;
   faixa: Faixa;
@@ -54,6 +54,7 @@ const ENTREGA_ACAO: [RegExp, string][] = [
   [/^Colocar agendamento online/, "Implantamos o agendamento online no site e na bio, para marcar na hora, a qualquer horário."],
   [/^Ligar Instagram, Google e site/, "Ligamos Instagram, Google e site num caminho único até o seu WhatsApp, sem cliente se perdendo no meio."],
   [/^Postar no TikTok/, "Adaptamos os seus Reels para o TikTok e publicamos por você, sem trabalho extra."],
+  [/^Aparecer nas respostas das IAs/, "Trabalhamos o que as IAs leem para recomendar empresas (Perfil do Google, avaliações, site com dados estruturados e menções em guias da cidade) e medimos todo mês em quantas você aparece."],
   [/^Ativar resposta automática/, "Configuramos o WhatsApp Business com saudação, respostas rápidas e organização das conversas."],
   [/^Trocar o "impulsionar"/, "Estruturamos anúncios de mensagem para quem está perto e acompanhamos o custo por conversa."],
   [/^Testar anúncios de mensagem/, "Montamos uma campanha de teste com verba pequena e mostramos quantas conversas ela traz."],
@@ -79,6 +80,7 @@ const ENTREGA: Record<string, string> = {
   site: "Criamos (ou refazemos) o seu site rápido no celular, com serviços, prova, mapa e botões de WhatsApp e agenda.",
   conexao: "Ligamos Instagram, Google e site num caminho único até o seu WhatsApp, sem cliente se perdendo no meio.",
   tiktok: "Adaptamos os seus Reels para o TikTok e cuidamos da frequência, sem trabalho extra para você.",
+  ia: "Trabalhamos o que as IAs leem para recomendar empresas: Perfil do Google, avaliações, site com dados estruturados e menções em sites e guias da cidade, e medimos todo mês se você passou a aparecer.",
   atendimento: "Configuramos o WhatsApp Business com respostas rápidas e agendamento online, e rodamos anúncios de mensagem para quem está perto.",
 };
 
@@ -111,7 +113,7 @@ export const faixaDe = (n: number | null): Faixa => n === null ? "cinza" : n >= 
 const PESO: Record<string, number> = {
   google_perfil: 1.4, avaliacoes: 1.4, busca: 1.2, site: 1.4, conexao: 0.8, atendimento: 1.0, tiktok: 0.5,
   ig_frequencia: 0.6, ig_formatos: 0.5, ig_engajamento: 0.5, ig_legendas: 0.4, ig_link: 0.5, ig_bio: 0.4,
-  ig_conta: 0.3, ig_fixados: 0.3, ig_destaques: 0.3, ig_prova: 0.4, instagram: 1.5,
+  ig_conta: 0.3, ig_fixados: 0.3, ig_destaques: 0.3, ig_prova: 0.4, instagram: 1.5, ia: 0.8,
 };
 const ORDEM_PRAZO: Record<Prazo, number> = { "Hoje": 0, "Esta semana": 1, "7 dias": 2, "15 dias": 3, "Mensal": 4 };
 
@@ -778,6 +780,29 @@ export function auditar(d: any, respostas: Record<string, string>, ctx: { negoci
     }
   }
 
+  // ======================= PRESENÇA EM CHATS DE IA =======================
+  // ChatGPT, Gemini, Perplexity e Claude respondem "quais as melhores [ramo] em [cidade]?" com busca na web
+  const pia = d.ia ?? {};
+  const iaResp: any[] = pia.consultado && Array.isArray(pia.respostas) ? pia.respostas.filter((x: any) => x.citou !== null) : [];
+  if (iaResp.length) {
+    const cit = iaResp.filter((x) => x.citou);
+    const pontoIA = (x: any) => !x.citou ? 0 : x.posicao === 1 ? 10 : x.posicao && x.posicao <= 3 ? 8 : x.posicao ? 6 : 5;
+    const nota = clamp10(iaResp.reduce((s, x) => s + pontoIA(x), 0) / iaResp.length);
+    const ramo = ctx.segmento.toLowerCase();
+    const linha = (x: any) => x.citou
+      ? `${x.ia}: ${x.posicao ? `citou você em ${x.posicao}º lugar` : "citou você"}.`
+      : `${x.ia}: não citou${x.citados.length ? `; recomendou ${juntar(x.citados.slice(0, 3))}` : ""}.`;
+    const semResp = (pia.respostas || []).filter((x: any) => x.citou === null).map((x: any) => x.ia);
+    area({ chave: "ia", grupo: "ia", nome: "Presença nos chats de IA", nota,
+      encontrei: `Perguntamos a ${pl(iaResp.length, "IA", "IAs")} com busca na web: "Quais são as melhores opções de ${ramo} em ${ctx.cidade}?". ` +
+        `${ctx.negocio} aparece em ${cit.length} de ${iaResp.length}. ${iaResp.map(linha).join(" ")}` +
+        (semResp.length ? ` Não conseguimos consultar: ${juntar(semResp)}.` : ""),
+      fazer: "Para as IAs recomendarem a empresa: Perfil do Google completo, com avaliações recentes e respondidas; site com nome, endereço, serviços e dados estruturados (schema LocalBusiness); as mesmas informações em todos os canais; e menções em sites, guias e listas da cidade, que são as fontes que as IAs consultam." });
+    if (cit.length < iaResp.length) acao({ titulo: "Aparecer nas respostas das IAs (ChatGPT, Gemini, Perplexity e Claude)",
+      motivo: `Hoje ${cit.length} de ${iaResp.length} IAs citam a empresa quando alguém pede ${ramo} em ${cidadeCurta}; cada vez mais gente escolhe por essas respostas.`,
+      prioridade: cit.length === 0 ? "Alta" : "Média", prazo: "Mensal", peso: cit.length === 0 ? 52 : 34, area: "ia" });
+  }
+
   // ======================= ATENDIMENTO (respostas do quiz) =======================
   {
     const tr = respostas.tempo_resposta, iv = respostas.investimento, or = respostas.origem_clientes;
@@ -917,6 +942,14 @@ export function auditar(d: any, respostas: Record<string, string>, ctx: { negoci
     texto: `A sua bio usa um agregador de links. Cada passo a mais entre quem gostou e quem chama faz parte dessas pessoas desistir.` });
   if (respostas.tempo_resposta === "demora" || respostas.tempo_resposta === "mesmo_dia") rev.push({ valor: respostas.tempo_resposta === "demora" ? "+1 dia" : "Horas", rotulo: "para responder um cliente novo", peso: 72,
     texto: et ? `Quem procura atendimento costuma falar com mais de um profissional, e a resposta rápida transmite cuidado.` : `Quem pesquisa costuma chamar 2 ou 3 lugares e fecha com quem responde primeiro.` });
+  if (iaResp.length >= 2) {
+    const citIA = iaResp.filter((x) => x.citou);
+    const outros = [...new Set(iaResp.flatMap((x) => x.citou ? [] : x.citados))].slice(0, 3);
+    if (!citIA.length) rev.push({ valor: `0 de ${iaResp.length}`, rotulo: "IAs recomendam você", peso: 86,
+      texto: `Quando alguém pede ${ctx.segmento.toLowerCase()} em ${cidadeCurta} a ${juntar(iaResp.map((x) => x.ia))}, ${outros.length ? `as respostas citam ${juntar(outros)}` : "as respostas citam outras empresas"}, mas não ${ctx.negocio}.` });
+    else if (citIA.length < iaResp.length) rev.push({ valor: `${citIA.length} de ${iaResp.length}`, rotulo: "IAs recomendam você", peso: 60,
+      texto: `${juntar(citIA.map((x) => x.ia))} ${citIA.length === 1 ? "cita" : "citam"} a empresa; ${juntar(iaResp.filter((x) => !x.citou).map((x) => x.ia))} ainda não.` });
+  }
   const revelacoes = rev.sort((a, b) => b.peso - a.peso).slice(0, 4).map(({ peso: _p, ...r }) => r);
 
   // ordem de exibição: dentro de cada grupo, da nota mais baixa para a mais alta
@@ -934,6 +967,7 @@ export function auditar(d: any, respostas: Record<string, string>, ctx: { negoci
     areas_instagram: porGrupo("instagram"),
     areas_google: porGrupo("google"),
     areas_site: porGrupo("site"),
+    areas_ia: porGrupo("ia"),
     areas_outros: [...porGrupo("tiktok"), ...porGrupo("atendimento")],
     etica: et ? { profissao: et.profissao, conselho: et.conselho, norma: et.norma, obrigatorio: et.obrig, depoimentos: et.depo, antes_depois: et.antes, preco: et.preco, chamadas: et.cta } : null,
     // as 3 de maior impacto, mostradas do prazo mais próximo para o mais distante
@@ -941,7 +975,7 @@ export function auditar(d: any, respostas: Record<string, string>, ctx: { negoci
     plano,
     // SÓ USO INTERNO: o servidor tira isto do relatório do lead (ver index.ts). Passo a passo de cada área e o plano completo.
     plano_interno: {
-      areas: (["google", "instagram", "site", "tiktok", "atendimento"] as Area["grupo"][]).flatMap((gr) => porGrupo(gr)).map((a) => ({
+      areas: (["google", "instagram", "site", "ia", "tiktok", "atendimento"] as Area["grupo"][]).flatMap((gr) => porGrupo(gr)).map((a) => ({
         grupo: a.grupo, nome: a.nome, nota: a.nota, rotulo: a.rotulo, encontrei: a.encontrei, como_fazer: sem(passoAPasso[a.chave] || ""),
       })),
       // todas as ações (não só as 14 do plano do lead), cada uma com o guia completo de execução
