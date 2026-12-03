@@ -19,9 +19,9 @@ export type PresencaIA = { consultado: true; em: string; pergunta: string; espec
 // O modelo mais barato de cada IA que faz busca na web pelo OpenRouter (preços de dezembro/2026).
 // Gemini usa a busca do próprio Google ("native"); ChatGPT e Claude usam a busca nativa de cada um; o Perplexity já busca sozinho.
 // Custo real medido no teste de 03/12/2026 (gpt-5-mini US$ 0,046; gemini-3.5-flash-lite US$ 0,029) levou aos modelos menores abaixo.
-const IAS: { ia: string; modelo: string; motor: "native" | "exa" | null; esforco: "minimal" | "low" }[] = [
+const IAS: { ia: string; modelo: string; motor: "native" | "exa" | null; esforco: "minimal" | "low" | null }[] = [
   // a OpenAI recusa busca na web com raciocínio "minimal": o mínimo aceito é "low"
-  { ia: "ChatGPT", modelo: "openai/gpt-5-nano", motor: "native", esforco: "low" },
+  { ia: "ChatGPT", modelo: "openai/gpt-4o-mini", motor: "native", esforco: null },          // em teste (antes: gpt-5-nano, US$ 0,011)
   // o 2.5-flash-lite não tem a busca nativa do Google; o 3.1-flash-lite é o mais barato da linha 3
   { ia: "Gemini", modelo: "google/gemini-3.1-flash-lite", motor: "native", esforco: "low" },
   { ia: "Perplexity", modelo: "perplexity/sonar", motor: null, esforco: "low" },
@@ -83,7 +83,7 @@ async function perguntar(cfg: typeof IAS[number], pergunta: string, alvo: { nego
     model: cfg.modelo,
     messages: [{ role: "user", content: pergunta }],
     max_tokens: 1500,                                      // modelos que raciocinam gastam parte disso antes de responder
-    reasoning: { effort: cfg.esforco },                    // raciocínio curto: mais barato e sobra espaço para a resposta
+    ...(cfg.esforco ? { reasoning: { effort: cfg.esforco } } : {}),  // raciocínio curto (só nos modelos que raciocinam)
     web_search_options: { search_context_size: "low" },   // contexto de busca menor = busca mais barata
     usage: { include: true },                              // o OpenRouter devolve o custo real da chamada
   };
