@@ -66,7 +66,7 @@ export function guiaDaAcao(titulo: string, ctx: Ctx, d: any, et: Etica | null): 
     cuidados: etica.length ? etica : undefined,
   };
   if (/^Publicar 2 Reels/.test(t)) return {
-    objetivo: `Aumentar o alcance para quem ainda não segue: hoje ${fmt(ig.reels)} dos ${fmt(ig.posts_analisados)} posts recentes são Reels${ig.media_views_reels ? `, com média de ${fmt(ig.media_views_reels)} reproduções` : ""}.`,
+    objetivo: `Aumentar o alcance para quem ainda não segue: hoje ${fmt(ig.reels)} dos ${fmt(ig.posts_analisados)} posts recentes ${Number(ig.reels) === 1 ? "é Reels" : "são Reels"}${ig.media_views_reels ? `, com média de ${fmt(ig.media_views_reels)} reproduções` : ""}.`,
     passos: [
       "Formato: vertical, até 30 segundos, com rosto e legenda escrita na tela.",
       "Gancho nos 2 primeiros segundos: diga o assunto de cara (ex.: \"3 erros que…\", \"Quanto tempo leva…\", \"Você sabia que…\").",
