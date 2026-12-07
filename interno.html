@@ -189,6 +189,35 @@ details[open] .seta{transform:rotate(90deg)}
 }
 @media (max-width:520px){ .cab{grid-template-columns:1fr} .tags .pill:not(.alta){display:none} }
 
+/* --------- guia SPIN: folha branca, igual na tela e no papel --------- */
+.sp-acoes{max-width:900px;margin:18px auto 0;padding:0 16px}
+.papel{max-width:900px;margin:12px auto 40px;background:#fff;color:#1F2433;border-radius:14px;padding:40px 48px;font-size:14px;line-height:1.5;box-shadow:0 10px 40px rgba(0,0,0,.35)}
+.papel h2{color:#4A2BB0;font-size:19px;margin:26px 0 10px}
+.papel h2 small{font-size:14px;font-weight:600}
+.sp-h1{font-size:28px;margin:0;color:#1F2433;line-height:1.2}
+.sp-sub{color:#5B6075;margin:6px 0 18px}
+.sp-destaque{background:#F3EFFF;border-left:5px solid #6D3AED;border-radius:6px;padding:12px 16px;margin:14px 0}
+.sp-destaque p,.sp-destaque ul{margin:0}.sp-destaque ul{padding-left:18px}
+.sp-rot{font-weight:700;color:#4A2BB0;margin-bottom:2px}
+.sp-tab{width:100%;border-collapse:collapse;margin:4px 0 8px}
+.sp-tab th{background:#4A2BB0;color:#fff;text-align:left;font-weight:700;padding:7px 10px}
+.sp-tab td{border:1px solid #E1E3EA;padding:7px 10px;vertical-align:top}
+.sp-ficha td:first-child,.sp-notas td:first-child{width:32%}
+.sp-conta td:last-child{width:22%;white-space:nowrap}
+.sp-notas td{height:44px}.sp-notas th{background:#F3EFFF;color:#1F2433}
+.sp-abertura{margin:12px 0 4px}
+.sp-dica{color:#5B6075;font-size:13px;margin:0 0 6px}
+.sp-bloco{display:flex;align-items:stretch;gap:12px;margin:20px 0 6px;border-bottom:2px solid var(--c)}
+.sp-letra{background:var(--c);color:#fff;font-weight:800;font-size:24px;width:46px;display:grid;place-items:center;border-radius:4px 4px 0 0}
+.sp-tit{padding:4px 0 6px}.sp-tit b{color:var(--c);font-size:19px}.sp-tit span{color:#5B6075}
+.sp-S{--c:#3A6EA5}.sp-P{--c:#B7791F}.sp-I{--c:#C0392B}.sp-N{--c:#2F855A}
+.sp-perg{list-style:none;padding:0;margin:6px 0}
+.sp-perg li{padding:3px 0 3px 18px;position:relative}.sp-perg li::before{content:"?";position:absolute;left:2px;color:#5B6075;font-weight:700}
+.sp-regras{list-style:none;padding:0;margin:10px 0}
+.sp-regras li{padding:2px 0 2px 18px;position:relative}.sp-regras li::before{content:"×";position:absolute;left:2px;font-weight:700}
+.sp-rodape{margin-top:28px;color:#8A8FA3;font-size:12px}
+@media (max-width:640px){ .papel{padding:22px 16px;border-radius:0} }
+
 /* --------- impressão: claro, tudo aberto --------- */
 @media print{
   :root{--t1:#17132B;--t2:#45405E;--t3:#77738F;--linha:#E4E1EE;--linha-2:#D9D5E8;--card:#fff;--card-2:#fff;--roxo-bg:#F3EFFF;--roxo-2:#6D3AED;--azul-bg:#EEF6FF;--azul-borda:#C9DDF7}
@@ -200,6 +229,10 @@ details[open] .seta{transform:rotate(90deg)}
   .corpo{padding:0 12px 12px}
   .etica,.cuidados ul{color:#17132B}
   .anel>div{background:#fff}
+  .papel{box-shadow:none;margin:0;padding:0;max-width:none;border-radius:0;font-size:12.5px}
+  .sp-tab tr,.sp-bloco,.sp-destaque,.sp-perg li{break-inside:avoid}
+  .papel h2,.sp-bloco{break-after:avoid}
+  .papel *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
 </style>
 </head>
@@ -295,7 +328,7 @@ function rota() {
   if (!sessao) return telaLogin();
   desenharMenu();
   const q = new URLSearchParams(location.search);
-  if (q.get("id")) return abrirPlano(q.get("id"));
+  if (q.get("id")) return abrirPlano(q.get("id"), q.get("guia") === "spin");
   if (q.has("equipe")) return telaEquipe();
   return telaLista();
 }
@@ -319,6 +352,7 @@ $("#sair").addEventListener("click", async () => {
 // ---------------- login ----------------
 function telaLogin(aviso = "", bom = false) {
   $("#menu").hidden = true;
+  ultimoInterno = null; // quem entrar depois nesta aba não vê o diagnóstico guardado
   document.title = "Entrar · Diagnóstico MK";
   saida(`<div class="entrada"><form class="card" id="f-login" autocomplete="on">
     <h1>Área da equipe</h1><p>Entre com o seu e-mail e senha da Maranata.</p>
@@ -446,19 +480,61 @@ async function carregarLista() {
 }
 
 // ---------------- diagnóstico interno (o plano completo) ----------------
-async function abrirPlano(codigo) {
+// o último diagnóstico aberto fica guardado: ir do plano para o guia SPIN (e voltar) não consulta de novo
+let ultimoInterno = null;
+async function abrirPlano(codigo, guia = false) {
   desenharMenu("lista");
-  saida('<div class="vazio">Carregando…</div>');
-  const r = await api(`?interno=${encodeURIComponent(codigo)}`);
-  if (!r) return;
-  if (!r.ok) {
-    saida(`<div class="vazio"><b>Nada para mostrar</b>${esc(r.j.erro || "Não foi possível abrir.")}<br><br><button type="button" class="fio" id="voltar-lista">Voltar à lista</button></div>`);
-    $("#voltar-lista").addEventListener("click", () => ir(""));
-    return;
+  let j = ultimoInterno && String(codigo).toUpperCase() === ultimoInterno.codigo ? ultimoInterno : null;
+  if (!j) {
+    saida('<div class="vazio">Carregando…</div>');
+    const r = await api(`?interno=${encodeURIComponent(codigo)}`);
+    if (!r) return;
+    if (!r.ok) {
+      saida(`<div class="vazio"><b>Nada para mostrar</b>${esc(r.j.erro || "Não foi possível abrir.")}<br><br><button type="button" class="fio" id="voltar-lista">Voltar à lista</button></div>`);
+      $("#voltar-lista").addEventListener("click", () => ir(""));
+      return;
+    }
+    j = ultimoInterno = r.j;
   }
-  history.replaceState(null, "", `${BASE}?id=${encodeURIComponent(r.j.codigo)}`);
-  desenhar(r.j);
+  history.replaceState(null, "", `${BASE}?id=${encodeURIComponent(j.codigo)}${guia ? "&guia=spin" : ""}`);
+  if (guia && j.spin) desenharSpin(j); else desenhar(j);
   window.scrollTo(0, 0);
+}
+
+// ---------------- guia SPIN da reunião (montado no servidor: spin.ts) ----------------
+function desenharSpin(j) {
+  const g = j.spin, e = j.empresa || {}, l = j.lead || {};
+  const tabela = (cab, linhas, cls = "") => `<table class="sp-tab ${cls}"><thead><tr>${cab.map((c) => `<th>${esc(c)}</th>`).join("")}</tr></thead><tbody>${linhas.map((ln) => `<tr>${ln.map((c) => `<td>${esc(c)}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+  const bloco = (p) => `<div class="sp-bloco sp-${p.letra}">
+      <div class="sp-letra">${esc(p.letra)}</div><div class="sp-tit"><b>${esc(p.titulo.split(" · ")[0])}</b> <span>${esc(p.titulo.split(" · ").slice(1).join(" · "))}</span></div>
+    </div><ul class="sp-perg">${p.itens.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>`;
+  const [S, P, I, N] = g.perguntas;
+  const h = `<div class="sp-acoes acoes-top">
+      <button type="button" class="fio" id="voltar-plano">← Voltar ao plano</button>
+      <button type="button" onclick="window.print()">Imprimir / salvar PDF</button>
+    </div>
+    <article class="papel">
+      <h1 class="sp-h1">${esc(g.titulo)}</h1>
+      <div class="sp-sub">${esc(g.subtitulo)}${l.nome ? ` · com <b>${esc(l.nome)}</b>` : ""} · código <span class="mono">${esc(j.codigo)}</span></div>
+      <div class="sp-destaque"><div class="sp-rot">Objetivo</div><ul>${g.objetivo.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>
+      <h2>Ficha rápida</h2>${tabela(["Tema", "O que sabemos"], g.ficha.map((f) => [f.rotulo, f.valor]), "sp-ficha")}
+      <h2>Achados para o diagnóstico <small>(escolha 3)</small></h2>${tabela(["Achado", "Ligação com a dor"], g.achados.map((a) => [a.achado, a.dor]))}
+      <div class="sp-destaque"><div class="sp-rot">Tese provável</div><p>${esc(g.tese)}</p></div>
+      <h2>Roteiro de 30 minutos</h2>${tabela(["Etapa", "Tempo", "Meta"], g.roteiro.map((r) => [r.etapa, r.minutos, r.foco]))}
+      <p class="sp-abertura"><i>Abertura:</i> ${esc(g.abertura)}</p>
+      ${bloco(S)}${bloco(P)}${bloco(I)}
+      ${tabela(["Conta", "Mensal"], g.conta.linhas.map((c) => [c.rotulo, c.valor]), "sp-conta")}
+      <p class="sp-dica">${esc(g.conta.dica)}</p>
+      ${bloco(N)}
+      <h2>Objeções rápidas</h2>${tabela(["Se ele disser…", "Responda…"], g.objecoes.map((o) => [o.objecao, o.resposta]))}
+      <h2>Fechamento</h2><div class="sp-destaque"><p><i>${esc(g.fechamento)}</i></p></div>
+      <ul class="sp-regras">${g.regras.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>
+      <h2>Anotações</h2>${tabela(["Pergunta-chave", "Resposta"], g.anotacoes.map((x) => [x, ""]), "sp-notas")}
+      <div class="sp-rodape">${esc(g.titulo)} · Maranata Marketing · uso interno</div>
+    </article>`;
+  saida(h);
+  document.title = `Guia SPIN · ${e.negocio || ""}`;
+  $("#voltar-plano").addEventListener("click", () => ir(`?id=${encodeURIComponent(j.codigo)}`));
 }
 
 // ---------------- equipe (só administradores) ----------------
@@ -574,7 +650,8 @@ function desenhar(j) {
     <p class="veredito"><b>${esc(j.veredito)}.</b> ${esc(j.resumo)}</p>
     <div class="acoes-top">
       <button type="button" class="fio" id="voltar-lista">← Voltar à lista</button>
-      <button type="button" onclick="window.print()">Imprimir / salvar PDF</button>
+      ${j.spin ? `<button type="button" id="abrir-spin">Guia da reunião (SPIN)</button>` : ""}
+      <button type="button" class="fio" onclick="window.print()">Imprimir / salvar PDF</button>
       ${j.link_relatorio ? `<button type="button" class="fio" id="copiar">Copiar link do relatório do cliente</button>` : ""}
       <button type="button" class="fio" id="abrir-tudo">Abrir todas as ações</button>
       <button type="button" class="fio" id="fechar-tudo">Fechar todas</button>
@@ -672,6 +749,7 @@ function desenhar(j) {
   $("#abrir-tudo").addEventListener("click", () => $$("details.acao").forEach((d) => (d.open = true)));
   $("#fechar-tudo").addEventListener("click", () => $$("details.acao").forEach((d) => (d.open = false)));
   $("#voltar-lista").addEventListener("click", () => ir(""));
+  const bs = $("#abrir-spin"); if (bs) bs.addEventListener("click", () => ir(`?id=${encodeURIComponent(j.codigo)}&guia=spin`));
   const cp = $("#copiar"); if (cp) cp.addEventListener("click", () => navigator.clipboard.writeText(j.link_relatorio).then(() => (cp.textContent = "Link copiado")));
   const primeira = $("details.acao"); if (primeira) primeira.open = true;
   // na impressão, todas as ações abertas

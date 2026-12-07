@@ -52,6 +52,7 @@ index.html ──POST──► Edge Function "raio-x" ──► Apify: Instagram
 | `interno.html` | A área da equipe (`/interno`), com login: tabela de todos os diagnósticos, o plano de ação completo de cada um e a gestão da equipe. Não aparece em nenhuma página pública. |
 | `supabase/migrations/20261207000000_equipe_login.sql` | Cria a tabela da equipe (`raio_x_equipe`) e a visão `raio_x_lista`, usada pela tabela de diagnósticos. |
 | `supabase/functions/raio-x/area_interna.ts`, `equipe.ts` | O login da equipe, a lista de diagnósticos e os convites, com os testes em `equipe_test.ts`. |
+| `supabase/functions/raio-x/spin.ts` | Monta o guia SPIN da reunião a partir do diagnóstico e do quiz, sem IA. Os testes ficam em `spin_test.ts`. |
 | `supabase/config.toml` | Deixa a função aberta para a página chamar sem login. |
 
 ## Os 5 robôs da Apify
@@ -149,6 +150,13 @@ O link do relatório é `PAGINA_URL?r=<id>` e abre o relatório completo, com o 
 
 - **Entrar:** cada pessoa tem o próprio e-mail e senha. Não existe cadastro aberto: só entra quem foi convidado.
 - **Diagnósticos:** a tabela mostra todos, do mais recente ao mais antigo, com busca por empresa, código, cidade ou nome do lead. Clicar num diagnóstico "Pronto" abre o plano de ação completo, com o guia de cada ação. O link `/interno?id=CODIGO` abre direto um diagnóstico.
+- **Guia da reunião (SPIN):** botão no topo do plano. Monta o roteiro de 30 minutos com:
+  - ficha rápida, achados e tese provável;
+  - perguntas de Situação, Problema, Implicação e Necessidade;
+  - a conta da implicação;
+  - objeções, fechamento, regras de ética do conselho e espaço para anotações.
+
+  Tudo sai do que o diagnóstico e o quiz coletaram. O que eles não sabem, como o valor médio de um cliente e quantos clientes ele atende, fica em branco (`___`) para preencher na reunião. O guia pode ser impresso ou salvo em PDF. O link direto é `/interno?id=CODIGO&guia=spin`.
 - **Equipe** (só administradores): convidar pelo e-mail, como membro ou administrador, e remover. A pessoa recebe um e-mail com um link para criar a própria senha, que vale por 24 horas. Quem é removido perde o acesso na hora.
 - **Esqueci minha senha:** manda um link que vale por 1 hora.
 - **Segredo opcional:** `PAGINA_INTERNA`, o endereço da área (padrão: `https://diagnostico.maranatamarketing.com/interno`). Se mudar, atualize também o Site URL e os Redirect URLs em Authentication, no Supabase.
