@@ -9,9 +9,9 @@ const cheio = (): EntradaSpin => ({
     nota: 4.2, rotulo: "Atenção",
     revelacoes: [
       { valor: "0 de 3", rotulo: "IAs recomendam você", texto: "Quando alguém pede psicólogo em Fortaleza, as respostas citam outros, mas não você." },
-      { valor: "8 vezes", rotulo: "mais avaliações nos concorrentes", texto: "Os concorrentes da busca têm em média 96 avaliações." },
+      { valor: "8×", rotulo: "mais avaliações que você", texto: "Clínica X, que aparece em 1º no Maps, tem 96 avaliações. Você tem 12." },
     ],
-    etica: { profissao: "Psicologia", conselho: "CFP", norma: "Código de Ética", obrigatorio: "nome e CRP", depoimentos: "vedado", antes_depois: "vedado", preco: "vedado", chamadas: "informativa" },
+    etica: { profissao: "Psicologia", conselho: "CFP", quem: "paciente", norma: "Código de Ética", obrigatorio: "nome e CRP", depoimentos: "vedado", antes_depois: "vedado", preco: "vedado", chamadas: "informativa" },
     plano_interno: { areas: [
       { grupo: "site", nome: "Site", nota: 2, rotulo: "Ruim", encontrei: "Não encontramos site próprio." },
       { grupo: "google", nome: "Avaliações", nota: 5, rotulo: "Atenção", encontrei: "12 avaliações, nota 4,9." },
@@ -87,7 +87,7 @@ Deno.test("spin: lead com tudo bom", () => {
 
 Deno.test("spin: tese parte do achado principal, não do TikTok", () => {
   const e = cheio();
-  e.auditoria.revelacoes.push({ valor: "Fora dos primeiros do Maps", rotulo: "", texto: "Na busca por psicologia em Fortaleza, a sua empresa não aparece entre as 10 primeiras." });
+  e.auditoria.revelacoes.push({ valor: "Fora", rotulo: "dos primeiros do Maps", texto: "Na busca por psicologia em Fortaleza, a sua empresa não aparece entre as 10 primeiras." });
   e.auditoria.plano_interno.areas.push({ grupo: "tiktok", nome: "TikTok", nota: 0, rotulo: "Ruim", encontrei: "Não encontramos o perfil." });
   const g = montarGuiaSpin(e);
   assert(!/tiktok/i.test(g.tese), g.tese);
@@ -100,4 +100,55 @@ Deno.test("spin: conta da implicação em branco", () => {
   const g = montarGuiaSpin(cheio());
   assertEquals(g.conta.linhas.length, 4);
   for (const l of g.conta.linhas) assert(l.valor.includes("___"), l.valor);
+});
+
+// ---------- com a saída real do auditar() (achados da revisão final) ----------
+import { auditar } from "./auditoria.ts";
+const real = (dados: any, respostas: Record<string, string>, ctx: { negocio: string; segmento: string; cidade: string }) =>
+  montarGuiaSpin({ empresa: ctx, lead: { nome: "João Silva" }, respostas, auditoria: auditar(dados, respostas, ctx), dados });
+
+Deno.test("spin real: advogado bem colocado com críticas sem resposta", () => {
+  const g = real({
+    google: { encontrado: true, titulo: "Silva Adv", nota: 4.7, avaliacoes: 300, reivindicado: true, site: "https://x.com", telefone: "1", tem_horario: true, fotos: 20, ultima_avaliacao_dias: 5, ultima_avaliacao_data: "01/12", taxa_resposta_pct: 90, avaliacoes_analisadas: 20, negativas_sem_resposta: 2 },
+    concorrentes: { posicao_negocio: 1, total_listados: 10, concorrentes: [{ titulo: "Outro", nota: 4.5, avaliacoes: 50, tem_site: true, posicao: 2 }] },
+    site: { tem_site: true, online: true, https: true, mobile: true, whatsapp: true, agendamento: true, sem_descricao: 0, paginas: 3, host: "x.com" },
+    instagram: { pulado: true }, tiktok: { pulado: true }, ia: { pulado: true },
+  }, { origem_clientes: "indicacao", tempo_resposta: "5min", investimento: "mais_2000", objetivo: "clientes" }, { negocio: "Silva Advocacia", segmento: "Advogado", cidade: "Recife" });
+  const t = JSON.stringify(g);
+  assert(!/paciente/i.test(t), "advogado atende clientes, não pacientes");
+  assert(!/mais avaliações|não aparece entre os primeiros/i.test(g.tese), g.tese);
+  assert(/crítica|sem resposta/i.test(g.tese), g.tese);
+  assert(!g.perguntas[1].itens.some((x) => /Instagram/.test(x)), "sem Instagram, não pergunta do Instagram");
+});
+
+Deno.test("spin real: site fora do ar não vira 'não tem site'", () => {
+  const g = real({ google: { falhou: true }, concorrentes: { falhou: true }, site: { tem_site: true, online: false, host: "y.com" }, instagram: { falhou: true }, tiktok: { pulado: true }, ia: { pulado: true } },
+    {}, { negocio: "Y", segmento: "Barbearia", cidade: "Recife" });
+  assert(/fora do ar/i.test(ficha(g, "Site") || ""), ficha(g, "Site"));
+  assert(!/não tem (um )?site/i.test(JSON.stringify(g)), g.tese);
+});
+
+Deno.test("spin real: diagnóstico antigo sem quiz não inventa objetivo nem demora", () => {
+  const g = real({ google: { falhou: true }, concorrentes: { falhou: true }, site: { tem_site: false }, instagram: { falhou: true }, tiktok: { pulado: true }, ia: { pulado: true } },
+    {}, { negocio: "Z", segmento: "Contador", cidade: "Natal" });
+  assert(!/O objetivo é/.test(g.tese), g.tese);
+  assert(!/demora/i.test(g.tese), g.tese);
+  assert(!/paciente/i.test(JSON.stringify(g)));
+  assert(!/undefined|null|NaN/.test(JSON.stringify(g)));
+});
+
+Deno.test("spin real: veterinário fala em tutores", () => {
+  const g = real({ google: { falhou: true }, concorrentes: { falhou: true }, site: { tem_site: false }, instagram: { pulado: true }, tiktok: { pulado: true }, ia: { pulado: true } },
+    { objetivo: "clientes" }, { negocio: "Pet Vida", segmento: "Veterinário", cidade: "Natal" });
+  assert(/tutores/.test(JSON.stringify(g)) && !/paciente/i.test(JSON.stringify(g)), g.objetivo[0]);
+});
+
+Deno.test("spin: IA citada em parte não vira 'eles citam outros nomes'", () => {
+  const e = cheio();
+  e.auditoria.revelacoes = [{ valor: "1 de 4", rotulo: "IAs recomendam você", texto: "ChatGPT cita a empresa; Gemini, Perplexity e Claude ainda não." }];
+  const g = montarGuiaSpin(e);
+  const q = g.perguntas[1].itens.join(" ");
+  assert(!/citam outros nomes/.test(q), q);
+  assert(/ChatGPT cita a empresa/.test(q), q);
+  assert(!/cita outros nomes/.test(g.tese), g.tese);
 });

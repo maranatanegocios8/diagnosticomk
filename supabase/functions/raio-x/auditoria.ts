@@ -970,14 +970,14 @@ export function auditar(d: any, respostas: Record<string, string>, ctx: { negoci
     areas_site: porGrupo("site"),
     areas_ia: porGrupo("ia"),
     areas_outros: [...porGrupo("tiktok"), ...porGrupo("atendimento")],
-    etica: et ? { profissao: et.profissao, conselho: et.conselho, norma: et.norma, obrigatorio: et.obrig, depoimentos: et.depo, antes_depois: et.antes, preco: et.preco, chamadas: et.cta } : null,
+    etica: et ? { profissao: et.profissao, conselho: et.conselho, quem: et.quem, norma: et.norma, obrigatorio: et.obrig, depoimentos: et.depo, antes_depois: et.antes, preco: et.preco, chamadas: et.cta } : null,
     // as 3 de maior impacto, mostradas do prazo mais próximo para o mais distante
     faca_agora: planoImpacto.slice(0, 3).sort((x, y) => (ORDEM_PRAZO[x.prazo] - ORDEM_PRAZO[y.prazo]) || ordenar(x, y)),
     plano,
     // SÓ USO INTERNO: o servidor tira isto do relatório do lead (ver index.ts). Passo a passo de cada área e o plano completo.
     plano_interno: {
       areas: (["google", "instagram", "site", "ia", "tiktok", "atendimento"] as Area["grupo"][]).flatMap((gr) => porGrupo(gr)).map((a) => ({
-        grupo: a.grupo, nome: a.nome, nota: a.nota, rotulo: a.rotulo, encontrei: a.encontrei, como_fazer: sem(passoAPasso[a.chave] || ""),
+        grupo: a.grupo, chave: a.chave, nome: a.nome, nota: a.nota, rotulo: a.rotulo, encontrei: a.encontrei, como_fazer: sem(passoAPasso[a.chave] || ""),
         // chats de IA: o guia completo, com o passo a passo de cada IA, mesmo quando todas já citam a empresa
         ...(a.chave === "ia" ? { guia: guiaDaAcao("Aparecer nas respostas das IAs", ctx, d, et) } : {}),
       })),

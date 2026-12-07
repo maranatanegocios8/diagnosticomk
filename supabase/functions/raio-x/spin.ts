@@ -42,25 +42,11 @@ const ORIGEM: Record<string, string> = { indicacao: "indicação", instagram: "I
 const TEMPO: Record<string, string> = { "5min": "em até 5 minutos", "1h": "em até 1 hora", mesmo_dia: "no mesmo dia", demora: "às vezes depois de mais de um dia" };
 const INVESTE: Record<string, string> = { nada: "ainda não investe em marketing", impulsiono: "só impulsiona posts de vez em quando", ate_500: "investe até R$ 500 por mês em marketing", "500_2000": "investe de R$ 500 a R$ 2 mil por mês em marketing", mais_2000: "investe mais de R$ 2 mil por mês em marketing" };
 
-type Tipo = "ia" | "avaliacoes" | "site" | "instagram" | "atendimento" | "google" | "tiktok" | "outro";
-
-// tipo de um achado, para escolher a ligação com a dor e a pergunta de Problema
-function tipoRevelacao(r: { rotulo?: string; texto?: string }): Tipo {
-  const s = `${txt(r.rotulo)} ${txt(r.texto)}`;
-  if (/\bIAs?\b/.test(s)) return "ia";
-  if (/avalia|crítica/i.test(s)) return "avaliacoes";
-  if (/\bsite\b/i.test(s)) return "site";
-  if (/responder|resposta/i.test(s)) return "atendimento";
-  if (/\bMaps\b|\bbusca\b/i.test(s)) return "google";
-  if (/postar|reels|coment|clique|bio|instagram/i.test(s)) return "instagram";
-  return "outro";
-}
-function tipoArea(a: { grupo?: string; nome?: string }): Tipo {
-  const g = txt(a.grupo), n = txt(a.nome);
-  if (g === "google") return /avalia/i.test(n) ? "avaliacoes" : "google";
-  if (g === "ia" || g === "site" || g === "instagram" || g === "atendimento" || g === "tiktok") return g as Tipo;
-  return "outro";
-}
+// um achado do guia: o que encontramos, a ligação com a dor, a lacuna para a tese e a pergunta de Problema.
+// Cada frase vem do achado exato (rótulo da revelação ou chave da área), nunca de uma categoria ampla:
+// o vendedor lê isto para o lead, então nada pode afirmar o que os dados não mostram.
+type Item = { achado: string; dor: string; lacuna: string; pergunta: string; familia: string; reserva?: boolean };
+const plural = (q: string) => (q === "tutor" ? "tutores" : q === "usuário" ? "usuários" : `${q}s`);
 
 export function montarGuiaSpin(e: EntradaSpin): GuiaSpin {
   const emp = e.empresa || ({} as EntradaSpin["empresa"]);
@@ -71,8 +57,8 @@ export function montarGuiaSpin(e: EntradaSpin): GuiaSpin {
   const d = e.dados || {};
   const et = a.etica || null;
   const primeiro = txt(e.lead?.nome).split(/\s+/)[0] || "[nome]";
-  // profissões com conselho (saúde, direito...) falam em paciente/cliente conforme o caso: com regra de ética, "paciente"
-  const cl = et ? "paciente" : "cliente", cls = cl + "s";
+  // como a profissão chama quem atende (paciente, cliente, tutor, aluno, usuário), conforme a regra do conselho
+  const cl = txt(et?.quem) || "cliente", cls = plural(cl);
   const Cls = cls[0].toUpperCase() + cls.slice(1);
 
   const g = d.google || null, ig = d.instagram || null, s = d.site || null, cc = d.concorrentes || null;
@@ -86,9 +72,11 @@ export function montarGuiaSpin(e: EntradaSpin): GuiaSpin {
     : semGoogle ? "Não aparece no Google Maps" : PERGUNTAR;
   const segs = num(ig?.seguidores), ultPost = num(ig?.ultimo_post_dias);
   const vInsta = ig?.encontrado
-    ? [txt(ig.username) ? `@${txt(ig.username)}` : "", segs !== null ? `${fmt(segs)} seguidores` : "", ultPost !== null ? `último post há ${ultPost} ${ultPost === 1 ? "dia" : "dias"}` : ""].filter(Boolean).join(" · ") || "Encontrado"
-    : PERGUNTAR;
-  const vSite = temSite ? "Tem site próprio" : s ? "Não tem site próprio" : PERGUNTAR;
+    ? [txt(ig.username) ? `@${txt(ig.username)}` : "", segs !== null ? `${fmt(segs)} seguidores` : "", ultPost !== null ? (ultPost === 0 ? "último post hoje" : `último post há ${ultPost} ${ultPost === 1 ? "dia" : "dias"}`) : ""].filter(Boolean).join(" · ") || "Encontrado"
+    : ig?.pulado ? "Não informou perfil" : ig && ig.encontrado === false && !ig.falhou ? "Perfil não encontrado" : PERGUNTAR;
+  const siteFora = !!(s?.tem_site && s.online === false);
+  const hostSite = txt(s?.host || s?.url).replace(/^https?:\/\//, "").replace(/\/$/, "");
+  const vSite = temSite ? "Tem site próprio" : siteFora ? `Site fora do ar no teste${hostSite ? ` (${hostSite})` : ""}` : s ? "Não tem site próprio" : PERGUNTAR;
   const invest = rotulo("investimento", r.investimento);
   const disposto = r.investimento === "nada" ? rotulo("disposto_investir", r.disposto_investir) : "";
   const notaGeral = num(a.nota);
@@ -108,58 +96,99 @@ export function montarGuiaSpin(e: EntradaSpin): GuiaSpin {
   ];
 
   // ---------------- achados (escolha 3)
-  const DOR: Record<Tipo, string> = {
-    ia: `Quem pede indicação de ${segMin} em ${cidade} a uma IA é levado para outro nome.`,
-    avaliacoes: `Na hora de comparar, quem tem mais avaliações parece mais seguro: o ${cl} escolhe o outro.`,
-    site: `Quem chega pelo Google não tem onde confirmar que vale a pena e marcar.`,
-    instagram: `É a vitrine que até o ${cl} indicado olha antes de chamar. Se não convence, ele não chama.`,
-    atendimento: `O ${cl} chama dois ou três lugares e fecha com quem responde primeiro.`,
-    google: `Quem procura ${segMin} no Maps vê os concorrentes primeiro.`,
-    tiktok: `Perde alcance com quem ainda não conhece ${negocio}.`,
-    outro: `Confirme na reunião se é aqui que ele perde ${cls}.`,
+  const P_MAPS = `"Quando alguém busca ${segMin} em ${cidade} no Maps, você aparece antes ou depois dos concorrentes?"`;
+  const P_AVAL = `"Você pede avaliação no Google para quem atende? O que acontece quando alguém te compara com quem tem mais avaliações?"`;
+  const P_RESP = `"Quem responde as avaliações do Google? Já viu as que estão sem resposta?"`;
+  const P_SEM_SITE = `"Quando alguém te acha no Google, para onde vai para saber mais e marcar?"`;
+  const P_INSTA = `"Quem chega pelo Instagram chama no WhatsApp? Em que momento a conversa morre?"`;
+  const DOR_INSTA = `É a vitrine que até o ${cl} indicado olha antes de chamar. Se não convence, ele não chama.`;
+  const DOR_IA = `Quem pede indicação de ${segMin} em ${cidade} a uma IA que não cita você é levado para outro nome.`;
+  const textoAchado = (valor: string, rot: string, texto: string) => [valor, rot].filter(Boolean).join(" ") + (texto ? `: ${texto}` : "");
+
+  // revelação -> item, pelo rótulo exato que auditoria.ts produz
+  const daRevelacao = (rv: any): Item => {
+    const rot = txt(rv.rotulo), val = txt(rv.valor), tx = txt(rv.texto);
+    const base = { achado: textoAchado(val, rot, tx) };
+    if (rot === "mais avaliações que você") return { ...base, familia: "avaliacoes", dor: `Na hora de comparar, quem tem mais avaliações parece mais seguro: o ${cl} escolhe o outro.`, lacuna: "o primeiro colocado no Google Maps tem muito mais avaliações", pergunta: P_AVAL };
+    if (rot === "dos primeiros do Maps") return { ...base, familia: "busca", dor: `Quem procura ${segMin} no Maps clica nos primeiros que aparecem.`, lacuna: "não aparece entre os primeiros do Google Maps", pergunta: P_MAPS };
+    if (/^no Maps para/.test(rot)) return { ...base, familia: "busca", dor: `Quem procura ${segMin} no Maps clica nos primeiros que aparecem.`, lacuna: `aparece em ${val} no Google Maps`, pergunta: P_MAPS };
+    if (rot === "nota alta, mas pouco vista") return { ...base, familia: "busca", dor: "A reputação é boa, mas quem procura não chega até ela.", lacuna: `tem nota ${val} no Google, mas aparece ${pos !== null ? `em ${pos}º` : "depois dos concorrentes"} no Maps`, pergunta: P_MAPS };
+    if (rot === "concorrentes já têm site") return { ...base, familia: "site", dor: "Quem chega pelo Google não tem onde confirmar que vale a pena e marcar.", lacuna: "não tem site próprio, e os concorrentes têm", pergunta: P_SEM_SITE };
+    if (rot === "sem postar no Instagram" || rot === "sem um Reels novo") return { ...base, familia: "instagram", dor: "Perfil parado passa a impressão de negócio parado para quem chega agora.", lacuna: `o Instagram está ${val} ${rot}`, pergunta: `"Com que frequência você consegue postar? O que te impede de postar mais?"` };
+    if (/sem resposta$/.test(rot)) return { ...base, familia: "avaliacoes", dor: `Todo ${cl} novo lê as críticas antes de decidir. Sem resposta, a crítica fala sozinha.`, lacuna: `há ${val} ${rot} no Google`, pergunta: P_RESP };
+    if (rot === "das avaliações respondidas") return { ...base, familia: "avaliacoes", dor: "O Google e quem está decidindo valorizam quem responde.", lacuna: `só ${val} das avaliações do Google têm resposta`, pergunta: P_RESP };
+    if (rot === "posts sem nenhum comentário") return { ...base, familia: "instagram", dor: DOR_INSTA, lacuna: "os posts do Instagram quase não geram conversa", pergunta: P_INSTA };
+    if (rot === "entre o interesse e o WhatsApp") return { ...base, familia: "instagram", dor: "Cada passo a mais até o WhatsApp faz parte das pessoas desistir.", lacuna: "há um clique a mais entre o Instagram e o WhatsApp", pergunta: `"Quem clica no link da sua bio chega até o WhatsApp? Você sabe quantos desistem no caminho?"` };
+    if (rot === "para responder um cliente novo") return { ...base, familia: "atendimento", dor: `O ${cl} chama dois ou três lugares e fecha com quem responde primeiro.`, lacuna: "a resposta a quem chama ainda demora", pergunta: `"O que acontece com quem manda mensagem e espera a resposta?"` };
+    if (rot === "IAs recomendam você") {
+      const nenhuma = /^0 de/.test(val);
+      return { ...base, familia: "ia", dor: DOR_IA,
+        lacuna: nenhuma ? "quando alguém pede indicação a uma IA, ela cita outros nomes" : `só ${val} IAs testadas citam ${negocio} quando alguém pede indicação`,
+        pergunta: nenhuma ? `"Já pediu ao ChatGPT ou ao Gemini uma indicação de ${segMin} em ${cidade}? No nosso teste, nenhuma IA citou ${negocio}."`
+          : `"Já pediu a uma IA uma indicação de ${segMin} em ${cidade}? No nosso teste: ${semPonto(tx)}."` };
+    }
+    return { ...base, familia: `rev:${rot}`, dor: `Confirme na reunião se é aqui que ele perde ${cls}.`, lacuna: "", pergunta: "" };
   };
-  const itens: { achado: string; dor: string; tipo: Tipo; reserva?: boolean }[] = [];
-  for (const rv of Array.isArray(a.revelacoes) ? a.revelacoes : []) {
-    const tipo = tipoRevelacao(rv);
-    const achado = [txt(rv.valor), txt(rv.rotulo)].filter(Boolean).join(" ") + (txt(rv.texto) ? `: ${txt(rv.texto)}` : "");
-    if (achado.trim()) itens.push({ achado, dor: DOR[tipo], tipo });
-  }
+
+  // área de nota baixa -> item. A lacuna é neutra ("o ponto mais fraco é X"): a nota diz que algo vai mal, não o quê.
+  const daArea = (ar: any, reserva = false): Item => {
+    const ch = txt(ar.chave), nome = txt(ar.nome);
+    const familia = ch.startsWith("ig_") || ch === "instagram" ? "instagram" : ch || txt(ar.grupo);
+    const DOR_AREA: Record<string, string> = {
+      google_perfil: "É onde quem procura no Maps confere se vale a pena chamar.",
+      avaliacoes: "Na hora de comparar, a nota e o número de avaliações pesam na escolha.",
+      busca: `Quem procura ${segMin} no Maps clica nos primeiros que aparecem.`,
+      site: siteFora ? "O site estava fora do ar no teste: quem chega pelo Google pode não conseguir abrir." : s?.tem_site ? "É onde quem chega pelo Google confirma que vale a pena e marca." : "Quem chega pelo Google não tem onde confirmar que vale a pena e marcar.",
+      conexao: "Quem passa de um canal para o outro se perde no caminho.",
+      ia: "Cada vez mais gente pede indicação a uma IA antes de procurar no Google.",
+      tiktok: `Perde alcance com quem ainda não conhece ${negocio}.`,
+      atendimento: `É o que decide se quem chamou vira ${cl}.`,
+      instagram: DOR_INSTA,
+    };
+    const PERG_AREA: Record<string, string> = {
+      google_perfil: `"Quando alguém procura ${segMin} em ${cidade} no Maps, o que você acha que essa pessoa vê primeiro?"`,
+      avaliacoes: P_AVAL, busca: P_MAPS,
+      site: s?.tem_site ? `"Quem chega ao seu site faz o quê depois: chama no WhatsApp, marca ou sai?"` : P_SEM_SITE,
+      conexao: `"Quem te acha no Google ou no Instagram consegue chegar fácil ao WhatsApp?"`,
+      ia: `"Já pediu a uma IA uma indicação de ${segMin} em ${cidade}? Viu quem ela cita?"`,
+      tiktok: `"Quem ainda não te conhece chega até você por onde?"`,
+      atendimento: `"O que acontece entre a primeira mensagem e o atendimento marcado?"`,
+      instagram: ig?.encontrado ? P_INSTA : "",
+    };
+    return {
+      achado: `${nome} (nota ${nota1(ar.nota)}): ${txt(ar.encontrei)}`, familia,
+      dor: reserva ? `Está bom, mas é o ponto mais fraco dos canais: confirme se é aqui que ele perde ${cls}.` : DOR_AREA[familia] || `Confirme na reunião se é aqui que ele perde ${cls}.`,
+      lacuna: reserva ? "" : `o ponto mais fraco é ${nome.toLowerCase()} (nota ${nota1(ar.nota)})`,
+      pergunta: reserva ? "" : PERG_AREA[familia] || "", reserva,
+    };
+  };
+
+  const itens: Item[] = [];
+  for (const rv of Array.isArray(a.revelacoes) ? a.revelacoes : []) { const it = daRevelacao(rv); if (it.achado.trim()) itens.push(it); }
   const areas: any[] = (Array.isArray(a.plano_interno?.areas) ? a.plano_interno.areas : []).filter((x: any) => num(x?.nota) !== null);
   // TikTok não pesa na nota geral: entra só depois das outras áreas
   const porNota = [...areas].sort((x, y) => (Number(x.grupo === "tiktok") - Number(y.grupo === "tiktok")) || (x.nota - y.nota));
   for (const ar of porNota.filter((x) => x.nota < 6)) {
-    const tipo = tipoArea(ar);
-    // a mesma lacuna já veio numa revelação: não repete
-    if (tipo !== "outro" && itens.some((i) => i.tipo === tipo)) continue;
-    itens.push({ achado: `${txt(ar.nome)} (nota ${nota1(ar.nota)}): ${txt(ar.encontrei)}`, dor: DOR[tipo], tipo });
+    const it = daArea(ar);
+    // a mesma lacuna já veio numa revelação (ou numa área do mesmo canal): não repete
+    if (!itens.some((i) => i.familia === it.familia)) itens.push(it);
   }
-  if (!itens.length && porNota.length) {
-    const ar = porNota[0];
-    itens.push({ achado: `${txt(ar.nome)} (nota ${nota1(ar.nota)}): ${txt(ar.encontrei)}`, dor: `Está bom, mas é o ponto mais fraco dos canais: confirme se é aqui que ele perde ${cls}.`, tipo: tipoArea(ar), reserva: true });
-  }
-  if (!itens.length) itens.push({ achado: "Diagnóstico sem dados suficientes nesta área: confirmar na reunião.", dor: `Pergunte onde ele sente que perde mais ${cls}.`, tipo: "outro" });
+  if (!itens.length && porNota.length) itens.push(daArea(porNota[0], true));
+  if (!itens.length) itens.push({ achado: "Diagnóstico sem dados suficientes nesta área: confirmar na reunião.", dor: `Pergunte onde ele sente que perde mais ${cls}.`, lacuna: "", pergunta: "", familia: "vazio", reserva: true });
   const achados = itens.slice(0, 5);
 
   // ---------------- tese provável
   const OBJ: Record<string, string> = { clientes: `trazer mais ${cls} novos`, ticket: `vender mais para cada ${cl}`, fidelizar: `fazer o ${cl} voltar mais vezes`, organizar: "organizar o atendimento", marca: "ter uma marca mais profissional" };
   const ORIG_TESE: Record<string, string> = { indicacao: "Hoje depende de indicação, que não se controla", instagram: "Hoje depende do Instagram, que muda o alcance sem aviso", google: `Hoje os ${cls} vêm do Google`, passagem: "Hoje depende de quem passa na frente", anuncios: "Hoje depende de anúncios pagos" };
-  const obj = OBJ[r.objetivo] || "crescer";
-  // a lacuna da tese é a do achado principal (as revelações vêm ordenadas por peso; depois, a área de nota mais baixa)
-  const LACUNA: Record<Tipo, string> = {
-    ia: "quando alguém pede indicação a uma IA, ela cita outros nomes",
-    avaliacoes: "os concorrentes que aparecem antes têm muito mais avaliações",
-    site: "não tem um site que receba quem chega do Google",
-    instagram: "o Instagram não transforma quem chega em conversa",
-    atendimento: "a resposta a quem chama ainda demora",
-    google: "não aparece entre os primeiros do Google Maps",
-    tiktok: "", outro: "",
-  };
-  const principal = itens.find((i) => !i.reserva && LACUNA[i.tipo]);
+  // a lacuna é a do achado principal: as revelações vêm ordenadas por peso; depois, a área de nota mais baixa
+  const principal = itens.find((i) => !i.reserva && i.lacuna);
   const lacuna = semGoogle ? "não aparece no Google Maps, onde a maioria procura"
-    : principal ? LACUNA[principal.tipo]
-    : !temSite && s ? "não tem site próprio para receber quem chega do Google"
+    : principal ? principal.lacuna
+    : s && !s.tem_site ? "não tem site próprio para receber quem chega do Google"
     : "os canais já estão em bom nível: o ganho está em transformar quem chega em agenda";
-  const tese = `${ORIG_TESE[r.origem_clientes] ? ORIG_TESE[r.origem_clientes] + ". " : ""}O objetivo é ${obj} nos próximos 90 dias, e hoje ${lacuna}. ` +
+  // sem objetivo no quiz, não supõe um
+  const meio = OBJ[r.objetivo] ? `O objetivo é ${OBJ[r.objetivo]} nos próximos 90 dias, e hoje ${lacuna}.` : `Pelo diagnóstico, ${lacuna}.`;
+  const tese = `${ORIG_TESE[r.origem_clientes] ? ORIG_TESE[r.origem_clientes] + ". " : ""}${meio} ` +
     `O trabalho é fazer quem procura ${segMin} em ${cidade} encontrar e escolher ${negocio}. Confirme na reunião antes de propor.`;
 
   // ---------------- roteiro
@@ -188,19 +217,9 @@ export function montarGuiaSpin(e: EntradaSpin): GuiaSpin {
     : `"O que você já tentou em marketing e o que deu resultado?"`);
 
   // ---------------- P · Problema
-  const PERG_P: Record<Tipo, string> = {
-    ia: `"Já pediu ao ChatGPT ou ao Gemini uma indicação de ${segMin} em ${cidade}? Hoje eles citam outros nomes."`,
-    avaliacoes: `"Você pede avaliação no Google para quem atende? O que acontece quando alguém te compara com quem tem mais avaliações?"`,
-    site: `"Quando alguém te acha no Google, para onde vai para saber mais e marcar?"`,
-    instagram: `"Quem chega pelo Instagram chama no WhatsApp? Em que momento a conversa morre?"`,
-    atendimento: `"O que acontece com quem manda mensagem e espera a resposta?"`,
-    google: `"Quando alguém busca ${segMin} em ${cidade} no Maps, você aparece antes ou depois dos concorrentes?"`,
-    tiktok: `"Quem ainda não te conhece chega até você por onde?"`,
-    outro: "",
-  };
   const P: string[] = [`"O que mais te incomoda hoje: falta de ${cls} novos, ${cl} que pergunta e some, ou falta de tempo para dar conta?"`];
   if (txt(r.desafio)) P.push(`"Você escreveu que o maior desafio é '${semPonto(txt(r.desafio))}'. Me conta mais: desde quando?"`);
-  for (const it of achados) { const q = PERG_P[it.tipo]; if (q && !P.includes(q) && P.length < 5) P.push(q); }
+  for (const it of achados) { const q = it.pergunta; if (q && !P.includes(q) && P.length < 5) P.push(q); }
   if (P.length < 2) P.push(`"Onde você sente que perde mais ${cls}: antes de te encontrarem ou depois que chamam?"`);
 
   // ---------------- I · Implicação
