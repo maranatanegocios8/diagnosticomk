@@ -49,6 +49,9 @@ index.html ──POST──► Edge Function "raio-x" ──► Apify: Instagram
 | `supabase/functions/raio-x/apify.ts` | Os 5 robôs da Apify, o que cada um recebe e como os dados são organizados. |
 | `supabase/functions/raio-x/auditoria.ts` | As regras do relatório: notas, textos, "Faça agora" e plano de ação. |
 | `supabase/functions/raio-x/qualificacao.ts` | A temperatura do lead (quente, morno ou frio), só para a sua equipe. |
+| `interno.html` | A área da equipe (`/interno`), com login: tabela de todos os diagnósticos, o plano de ação completo de cada um e a gestão da equipe. Não aparece em nenhuma página pública. |
+| `supabase/migrations/20261207000000_equipe_login.sql` | Cria a tabela da equipe (`raio_x_equipe`) e a visão `raio_x_lista`, usada pela tabela de diagnósticos. |
+| `supabase/functions/raio-x/area_interna.ts`, `equipe.ts` | O login da equipe, a lista de diagnósticos e os convites, com os testes em `equipe_test.ts`. |
 | `supabase/config.toml` | Deixa a função aberta para a página chamar sem login. |
 
 ## Os 5 robôs da Apify
@@ -141,6 +144,15 @@ Ainda no `index.html`, dentro do `CONFIG`:
 O relatório fica pronto mesmo que a pessoa feche a página. Cada robô da Apify avisa a função quando termina, e a função monta o relatório, manda o e-mail e dispara o webhook. Não é preciso configurar nada para isso: a função usa o próprio endereço no Supabase. Se ela estiver atrás de outro domínio, cadastre esse endereço no segredo `FUNCAO_URL`.
 
 O link do relatório é `PAGINA_URL?r=<id>` e abre o relatório completo, com o PDF, em qualquer aparelho.
+
+### A área da equipe (`/interno`)
+
+- **Entrar:** cada pessoa tem o próprio e-mail e senha. Não existe cadastro aberto: só entra quem foi convidado.
+- **Diagnósticos:** a tabela mostra todos, do mais recente ao mais antigo, com busca por empresa, código, cidade ou nome do lead. Clicar num diagnóstico "Pronto" abre o plano de ação completo, com o guia de cada ação. O link `/interno?id=CODIGO` abre direto um diagnóstico.
+- **Equipe** (só administradores): convidar pelo e-mail, como membro ou administrador, e remover. A pessoa recebe um e-mail com um link para criar a própria senha, que vale por 24 horas. Quem é removido perde o acesso na hora.
+- **Esqueci minha senha:** manda um link que vale por 1 hora.
+- **Segredo opcional:** `PAGINA_INTERNA`, o endereço da área (padrão: `https://diagnostico.maranatamarketing.com/interno`). Se mudar, atualize também o Site URL e os Redirect URLs em Authentication, no Supabase.
+- **Primeira conta:** com a equipe vazia, `POST /raio-x?equipe=iniciar` convida como administrador o e-mail do segredo `EMAIL_COPIA`. Depois que existe alguém na equipe, essa rota não faz mais nada.
 
 ### A temperatura do lead
 
