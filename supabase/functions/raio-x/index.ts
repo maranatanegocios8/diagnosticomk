@@ -16,7 +16,7 @@ import {
   normalizarTiktok, normalizarUrl, type RunRef, statusRun, TERMINAL, tipoDeLink,
 } from "./apify.ts";
 import { auditar, ROTULOS_RESPOSTAS } from "./auditoria.ts";
-import { montarGuiaSpin } from "./spin.ts";
+import { guiaSpinSeguro } from "./spin.ts";
 import { LOGO_EMAIL_PNG_BASE64 } from "./logo_email.ts";
 import { qualificar } from "./qualificacao.ts";
 import { verificarPresencaIA } from "./ia.ts";
@@ -196,7 +196,7 @@ async function iniciar(req: Request) {
   const r = b.respostas && typeof b.respostas === "object" ? b.respostas : {};
   for (const k of Object.keys(ROTULOS_RESPOSTAS)) {
     const v = txt(r[k], 30);
-    if (v && ROTULOS_RESPOSTAS[k][v]) respostas[k] = v;
+    if (v && Object.hasOwn(ROTULOS_RESPOSTAS[k], v)) respostas[k] = v; // hasOwn: "constructor" não passa
   }
   const desafio = txt(r.desafio, 300);
   if (desafio) respostas.desafio = desafio;
@@ -471,7 +471,7 @@ async function consultarInterno(req: Request, u: URL) {
     nota: a.nota, rotulo: a.rotulo, veredito: a.veredito, resumo: a.resumo, etica: a.etica,
     plano_interno: a.plano_interno, link_relatorio: linkDe(row),
     // roteiro da reunião SPIN de 30 min, montado por regras a partir do diagnóstico e do quiz (spin.ts)
-    spin: montarGuiaSpin({ empresa: { negocio: row.negocio, segmento: row.segmento, cidade: row.cidade }, lead: { nome: row.nome }, respostas: row.respostas || {}, auditoria: a, dados: row.dados }),
+    spin: guiaSpinSeguro({ empresa: { negocio: row.negocio, segmento: row.segmento, cidade: row.cidade }, lead: { nome: row.nome }, respostas: row.respostas || {}, auditoria: a, dados: row.dados }),
   });
   for (const [k, v] of Object.entries({ "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex, nofollow", "Referrer-Policy": "no-referrer" })) r.headers.set(k, v);
   return r;

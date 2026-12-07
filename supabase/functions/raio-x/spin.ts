@@ -52,7 +52,9 @@ export function montarGuiaSpin(e: EntradaSpin): GuiaSpin {
   const emp = e.empresa || ({} as EntradaSpin["empresa"]);
   const negocio = txt(emp.negocio) || "a empresa", seg = txt(emp.segmento) || "o seu ramo", cidade = txt(emp.cidade) || "a sua cidade";
   const segMin = seg.toLowerCase();
-  const r = e.respostas || {};
+  // só respostas que existem no quiz: um valor forjado como "constructor" acharia uma função nos mapas de frases
+  const r: Record<string, string> = Object.fromEntries(Object.entries(e.respostas || {}).filter(([k, v]) =>
+    typeof v === "string" && (k === "desafio" || (Object.hasOwn(ROTULOS_RESPOSTAS, k) && Object.hasOwn(ROTULOS_RESPOSTAS[k], v)))));
   const a = e.auditoria || {};
   const d = e.dados || {};
   const et = a.etica || null;
@@ -255,8 +257,9 @@ export function montarGuiaSpin(e: EntradaSpin): GuiaSpin {
   const N: string[] = [];
   if (N_OBJ[r.objetivo]) N.push(N_OBJ[r.objetivo]);
   N.push(`"O que mudaria para você se quem procura ${segMin} em ${cidade} encontrasse ${negocio} primeiro?"`);
+  // mostrar avaliações é depoimento: vedado pelo conselho, não sugere; condicionado, lembra da autorização
   if (g?.encontrado && gAval !== null && gAval >= 10 && gNota !== null && gNota >= 4.5 && et?.depoimentos !== "vedado")
-    N.push(`"Se as suas ${fmt(gAval)} avaliações nota ${nota1(gNota)} aparecessem no Instagram e no site, isso ajudaria a fechar?"`);
+    N.push(`"Se as suas ${fmt(gAval)} avaliações nota ${nota1(gNota)} aparecessem no Instagram e no site${et?.depoimentos === "condicionado" ? ` (com autorização por escrito de cada ${cl})` : ""}, isso ajudaria a fechar?"`);
   N.push(`"Se a gente resolvesse isso nos próximos 90 dias, quanto isso valeria para você?"`);
 
   // ---------------- objeções
@@ -314,4 +317,9 @@ export function montarGuiaSpin(e: EntradaSpin): GuiaSpin {
     ],
     conta, objecoes: objecoes.slice(0, 6), fechamento, regras, anotacoes,
   };
+}
+
+// para o ?interno: se o guia falhar (ex.: o formato do diagnóstico mudou), o plano continua abrindo, só sem o botão do guia
+export function guiaSpinSeguro(e: EntradaSpin): GuiaSpin | null {
+  try { return montarGuiaSpin(e); } catch (err) { console.error("guia SPIN:", err instanceof Error ? err.message : err); return null; }
 }

@@ -152,3 +152,31 @@ Deno.test("spin: IA citada em parte não vira 'eles citam outros nomes'", () => 
   assert(/ChatGPT cita a empresa/.test(q), q);
   assert(!/cita outros nomes/.test(g.tese), g.tese);
 });
+
+// ---------- pontos pequenos da revisão final ----------
+import { guiaSpinSeguro } from "./spin.ts";
+
+Deno.test("spin: valor forjado no quiz ('constructor') não vira código na tela", () => {
+  const e = cheio();
+  e.respostas = { origem_clientes: "constructor", objetivo: "toString", tempo_resposta: "__proto__", investimento: "hasOwnProperty", faturamento: "valueOf" };
+  const t = JSON.stringify(montarGuiaSpin(e));
+  assert(!/function|native code|\[object/.test(t), t.slice(0, 300));
+  assertEquals(ficha(montarGuiaSpin(e), "De onde vêm os clientes"), "Perguntar na reunião");
+});
+
+Deno.test("spin: depoimento 'condicionado' pede autorização; 'vedado' não sugere mostrar avaliações", () => {
+  const e = cheio();
+  e.auditoria.etica = { profissao: "Odontologia", conselho: "CFO", quem: "paciente", depoimentos: "condicionado", antes_depois: "condicionado", preco: "vedado" };
+  e.dados.google = { encontrado: true, nota: 4.9, avaliacoes: 40 };
+  const n = montarGuiaSpin(e).perguntas[3].itens.join(" ");
+  assert(/avaliações/.test(n) && /autoriza/i.test(n), n);
+  e.auditoria.etica.depoimentos = "vedado";
+  assert(!/aparecessem no Instagram/.test(montarGuiaSpin(e).perguntas[3].itens.join(" ")));
+});
+
+Deno.test("guiaSpinSeguro: erro ao montar o guia vira null (o plano continua abrindo)", () => {
+  const e = cheio();
+  Object.defineProperty(e.auditoria, "revelacoes", { get() { throw new Error("formato novo"); } });
+  assertEquals(guiaSpinSeguro(e), null);
+  assert(guiaSpinSeguro(cheio()) !== null);
+});

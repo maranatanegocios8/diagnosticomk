@@ -431,6 +431,7 @@ async function telaCriarSenha(token, tipo) {
 const listaEstado = { q: "", pagina: 1 };
 const classeStatus = { "Pronto": "pronto", "Processando": "processando", "Falhou": "falhou", "Dados expirados": "" };
 function telaLista() {
+  ultimoInterno = null; // reabrir um diagnóstico consulta o servidor de novo (confere o login e os dados atuais)
   document.title = "Diagnósticos · Diagnóstico MK";
   desenharMenu("lista");
   saida(`<div class="pagina">
@@ -480,7 +481,8 @@ async function carregarLista() {
 }
 
 // ---------------- diagnóstico interno (o plano completo) ----------------
-// o último diagnóstico aberto fica guardado: ir do plano para o guia SPIN (e voltar) não consulta de novo
+// o diagnóstico aberto fica guardado só enquanto se alterna entre o plano e o guia SPIN;
+// voltar à lista ou sair apaga (telaLista e telaLogin)
 let ultimoInterno = null;
 async function abrirPlano(codigo, guia = false) {
   desenharMenu("lista");
@@ -488,7 +490,7 @@ async function abrirPlano(codigo, guia = false) {
   if (!j) {
     saida('<div class="vazio">Carregando…</div>');
     const r = await api(`?interno=${encodeURIComponent(codigo)}`);
-    if (!r) return;
+    if (!r || !sessao) return; // saiu enquanto carregava: não guarda nem desenha por cima do login
     if (!r.ok) {
       saida(`<div class="vazio"><b>Nada para mostrar</b>${esc(r.j.erro || "Não foi possível abrir.")}<br><br><button type="button" class="fio" id="voltar-lista">Voltar à lista</button></div>`);
       $("#voltar-lista").addEventListener("click", () => ir(""));
@@ -496,8 +498,9 @@ async function abrirPlano(codigo, guia = false) {
     }
     j = ultimoInterno = r.j;
   }
-  history.replaceState(null, "", `${BASE}?id=${encodeURIComponent(j.codigo)}${guia ? "&guia=spin" : ""}`);
-  if (guia && j.spin) desenharSpin(j); else desenhar(j);
+  const comGuia = guia && !!j.spin; // sem guia vindo do servidor, mostra o plano e o endereço diz isso
+  history.replaceState(null, "", `${BASE}?id=${encodeURIComponent(j.codigo)}${comGuia ? "&guia=spin" : ""}`);
+  if (comGuia) desenharSpin(j); else desenhar(j);
   window.scrollTo(0, 0);
 }
 
