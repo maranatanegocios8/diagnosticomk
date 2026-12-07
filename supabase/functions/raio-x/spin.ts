@@ -3,6 +3,7 @@
 // não sabe (ticket, agenda, quantos clientes perde) fica em branco para preencher na reunião.
 // Funções puras: testadas em spin_test.ts.
 import { ROTULOS_RESPOSTAS } from "./auditoria.ts";
+import type { CampoAnotacao } from "./anotacoes.ts";
 
 export type EntradaSpin = {
   empresa: { negocio: string; segmento: string; cidade: string };
@@ -26,7 +27,7 @@ export type GuiaSpin = {
   objecoes: { objecao: string; resposta: string }[];
   fechamento: string;
   regras: string[];
-  anotacoes: string[];
+  anotacoes: { id: CampoAnotacao; rotulo: string }[]; // caixas da tabela de anotações (as observações ficam à parte)
 };
 
 const PERGUNTAR = "Perguntar na reunião";
@@ -291,13 +292,14 @@ export function montarGuiaSpin(e: EntradaSpin): GuiaSpin {
   }
   regras.push("Sair com data e hora marcadas.");
 
-  const anotacoes = [
-    `${Cls} por semana · horários livres ou fila`,
-    `Valor médio de um ${cl}`,
-    `De onde vêm os ${cls}`,
-    `Dor principal (falta de ${cls}, conversão ou tempo)`,
-    "O que já tentou em marketing",
-    "Próximo passo (data / hora)",
+  // os ids são a chave das anotações salvas no banco: não mudar (o texto do rótulo pode mudar)
+  const anotacoes: GuiaSpin["anotacoes"] = [
+    { id: "por_semana", rotulo: `${Cls} por semana · horários livres ou fila` },
+    { id: "valor_medio", rotulo: `Valor médio de um ${cl}` },
+    { id: "origem", rotulo: `De onde vêm os ${cls}` },
+    { id: "dor", rotulo: `Dor principal (falta de ${cls}, conversão ou tempo)` },
+    { id: "tentou", rotulo: "O que já tentou em marketing" },
+    { id: "proximo", rotulo: "Próximo passo (data / hora)" },
   ];
 
   return {

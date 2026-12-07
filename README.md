@@ -52,6 +52,7 @@ index.html ──POST──► Edge Function "raio-x" ──► Apify: Instagram
 | `interno.html` | A área da equipe (`/interno`), com login: tabela de todos os diagnósticos, o plano de ação completo de cada um e a gestão da equipe. Não aparece em nenhuma página pública. |
 | `supabase/migrations/20261207000000_equipe_login.sql` | Cria a tabela da equipe (`raio_x_equipe`) e a visão `raio_x_lista`, usada pela tabela de diagnósticos. |
 | `supabase/functions/raio-x/area_interna.ts`, `equipe.ts` | O login da equipe, a lista de diagnósticos e os convites, com os testes em `equipe_test.ts`. |
+| `supabase/functions/raio-x/anotacoes.ts` | Regras das anotações do guia SPIN (campos, tamanho, quem está escrevendo), com testes em `anotacoes_test.ts`. |
 | `supabase/functions/raio-x/spin.ts` | Monta o guia SPIN da reunião a partir do diagnóstico e do quiz, sem IA. Os testes ficam em `spin_test.ts`. |
 | `supabase/config.toml` | Deixa a função aberta para a página chamar sem login. |
 
@@ -157,6 +158,13 @@ O link do relatório é `PAGINA_URL?r=<id>` e abre o relatório completo, com o 
   - objeções, fechamento, regras de ética do conselho e espaço para anotações.
 
   Tudo sai do que o diagnóstico e o quiz coletaram. O que eles não sabem, como o valor médio de um cliente e quantos clientes ele atende, fica em branco (`___`) para preencher na reunião. O guia pode ser impresso ou salvo em PDF. O link direto é `/interno?id=CODIGO&guia=spin`.
+- **Anotações do guia:** as respostas da tabela de anotações e o campo Observações são salvos no banco, na tabela `raio_x_anotacoes`, e qualquer pessoa da equipe vê o que foi escrito.
+  - **Ao mesmo tempo:** cada caixa salva sozinha e a tela busca o que os outros escreveram a cada 2 segundos.
+  - **Trava:** enquanto alguém escreve numa caixa, só essa caixa fica travada para os outros, que veem "Fulano está escrevendo…". Se a página fechar, a trava some em 20 segundos.
+  - **Impressão:** as anotações saem no PDF.
+  - **Exclusão:** quando o diagnóstico é apagado, as anotações vão junto.
+
+  A tabela e a função `raio_x_anotar` são criadas pela migração `20261208000000_anotacoes_spin.sql`.
 - **Equipe** (só administradores): convidar pelo e-mail, como membro ou administrador, e remover. A pessoa recebe um e-mail com um link para criar a própria senha, que vale por 24 horas. Quem é removido perde o acesso na hora.
 - **Esqueci minha senha:** manda um link que vale por 1 hora.
 - **Segredo opcional:** `PAGINA_INTERNA`, o endereço da área (padrão: `https://diagnostico.maranatamarketing.com/interno`). Se mudar, atualize também o Site URL e os Redirect URLs em Authentication, no Supabase.

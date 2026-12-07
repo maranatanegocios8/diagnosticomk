@@ -2,6 +2,7 @@
 // A página interna fala só com esta função; a função fala com o Auth. Toda rota (menos login, renovar,
 // recuperar e iniciar) exige "Authorization: Bearer <token>" de alguém que está na tabela raio_x_equipe.
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
+import { nomeCurto, TRAVA_SEGUNDOS, validarAnotacao, visaoAnotacoes } from "./anotacoes.ts";
 import { emailEquipe, limparBusca, linkAindaVale, linkDaPagina,mensagemFalhaLogin, motivoNaoRemover, rotuloStatus, sessaoDeLink, validarSenha, type Papel } from "./equipe.ts";
 
 export type Membro = { id: string; email: string; nome: string; papel: Papel; user: any; amr: string[] };
@@ -289,10 +290,40 @@ export function criarAreaInterna(d: Deps) {
     return ok(req, { erro: "Rota não encontrada." }, 404);
   }
 
+  // ---------------- ?anotacoes=<id do diagnóstico>: anotações do guia SPIN ----------------
+  // GET: o texto de cada caixa e quem está escrevendo agora. POST {campo, acao: editar|salvar|soltar, texto}.
+  // A página consulta a cada 2 s enquanto o guia está aberto: o limite é por pessoa e folgado.
+  async function rotaAnotacoes(req: Request, id: string): Promise<Response> {
+    const m = await membroDe(req);
+    if (!m) return ok(req, { erro: "Entre novamente." }, 401);
+    if (d.estourou(`anot:${m.id}`, 300, 60_000)) return d.muitas(req, "Muitas alterações seguidas. Aguarde um minuto.");
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) return ok(req, { erro: "Diagnóstico inválido." }, 400);
+    const diag = id.toLowerCase();
+    if (req.method === "GET") {
+      const { data, error } = await db.from("raio_x_anotacoes").select("campo,texto,salvo_por,salvo_em,editando_por,editando_nome,editando_ate").eq("diagnostico_id", diag);
+      if (error) { console.error("anotacoes ler:", error.message); return ok(req, { erro: "Não foi possível ler as anotações." }, 500); }
+      return ok(req, { campos: visaoAnotacoes(data || [], m.id) });
+    }
+    if (req.method !== "POST") return ok(req, { erro: "Rota não encontrada." }, 404);
+    const v = validarAnotacao(await corpo(req));
+    if ("erro" in v) return ok(req, { erro: v.erro }, 400);
+    const { data, error } = await db.rpc("raio_x_anotar", { p_diag: diag, p_campo: v.campo, p_user: m.id, p_nome: nomeCurto(m), p_acao: v.acao, p_texto: v.texto, p_segundos: TRAVA_SEGUNDOS });
+    if (error) {
+      // diagnóstico que não existe (chave estrangeira) ou já foi apagado
+      if (error.code === "23503") return ok(req, { erro: "Diagnóstico não encontrado." }, 404);
+      console.error("anotacoes gravar:", error.message);
+      return ok(req, { erro: "Não foi possível salvar a anotação." }, 500);
+    }
+    const r = Array.isArray(data) ? data[0] : data;
+    if (!r?.ok) return ok(req, { erro: `${r?.editando || "Outra pessoa"} está escrevendo aqui.`, editando: r?.editando || null, texto: r?.texto ?? "" }, 409);
+    return ok(req, { ok: true, texto: r.texto, salvo_por: r.salvo_por, salvo_em: r.salvo_em });
+  }
+
   // devolve a resposta se a rota é da área interna; null se não é
   async function rotear(req: Request, u: URL): Promise<Response | null> {
     const ip = d.ipDe(req) || "sem-ip";
     if (u.searchParams.has("auth")) return await rotaAuth(req, u.searchParams.get("auth") || "");
+    if (u.searchParams.has("anotacoes")) return await rotaAnotacoes(req, (u.searchParams.get("anotacoes") || "").trim());
     if (u.searchParams.has("lista") || u.searchParams.has("equipe")) {
       if (d.estourou(`area:${ip}`, 120, 60_000)) return d.muitas(req, "Muitas consultas seguidas. Aguarde um minuto.");
       if (u.searchParams.has("lista") && req.method === "GET") return await rotaLista(req, u);

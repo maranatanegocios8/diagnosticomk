@@ -216,6 +216,14 @@ details[open] .seta{transform:rotate(90deg)}
 .sp-regras{list-style:none;padding:0;margin:10px 0}
 .sp-regras li{padding:2px 0 2px 18px;position:relative}.sp-regras li::before{content:"×";position:absolute;left:2px;font-weight:700}
 .sp-rodape{margin-top:28px;color:#8A8FA3;font-size:12px}
+.anot{display:block;width:100%;box-sizing:border-box;border:1px solid #D9DCE5;border-radius:6px;padding:6px 8px;font:inherit;color:#1F2433;background:#FCFCFE;resize:vertical;min-height:38px;line-height:1.4;overflow:hidden}
+.anot:focus{outline:2px solid #6D3AED;outline-offset:0;border-color:#6D3AED;background:#fff}
+.anot.travada{background:#F6F4FB;color:#5B6075;cursor:not-allowed}
+.anot-obs{min-height:120px}
+.anot-st{font-size:11.5px;color:#8A8FA3;min-height:15px;margin-top:3px}
+.anot-st.outro{color:#B7791F;font-weight:600}.anot-st.erro{color:#C0392B;font-weight:600}
+.anot-aviso{color:#C0392B;font-weight:600;font-size:13px;margin-top:6px}
+.sp-notas td{height:auto}
 @media (max-width:640px){ .papel{padding:22px 16px;border-radius:0} }
 
 /* --------- impressão: claro, tudo aberto --------- */
@@ -233,6 +241,10 @@ details[open] .seta{transform:rotate(90deg)}
   .sp-tab tr,.sp-bloco,.sp-destaque,.sp-perg li{break-inside:avoid}
   .papel h2,.sp-bloco{break-after:avoid}
   .papel *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .anot{border:none;background:none;padding:0;resize:none;overflow:visible;min-height:28px}
+  .anot-obs{border:1px solid #E1E3EA;padding:6px 8px;min-height:80px}
+  .anot::placeholder{color:transparent}
+  .anot-st,.anot-aviso{display:none}
 }
 </style>
 </head>
@@ -268,7 +280,11 @@ const ler = (k) => { try { return localStorage.getItem(k); } catch { return null
 
 const SENHA_MIN = 10;
 const msg = (t = "", bom = false) => { $("#msg").textContent = t; $("#msg").classList.toggle("bom", bom); };
-const saida = (html) => { $("#saida").innerHTML = html; };
+let antesDeTrocarTela = null; // salva o que ficou pendente quando a tela do guia é trocada por outra
+const saida = (html) => {
+  if (antesDeTrocarTela) { const f = antesDeTrocarTela; antesDeTrocarTela = null; f(); } // ex.: anotações pendentes do guia
+  $("#saida").innerHTML = html;
+};
 try { sessionStorage.removeItem("mk_chave"); } catch {}   // a chave antiga da equipe não existe mais
 
 // ---------------- sessão (fica neste navegador até a pessoa sair) ----------------
@@ -532,13 +548,118 @@ function desenharSpin(j) {
       <h2>Objeções rápidas</h2>${tabela(["Se ele disser…", "Responda…"], g.objecoes.map((o) => [o.objecao, o.resposta]))}
       <h2>Fechamento</h2><div class="sp-destaque"><p><i>${esc(g.fechamento)}</i></p></div>
       <ul class="sp-regras">${g.regras.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>
-      <h2>Anotações</h2>${tabela(["Pergunta-chave", "Resposta"], g.anotacoes.map((x) => [x, ""]), "sp-notas")}
+      <h2>Anotações <small>(salvam sozinhas; a equipe pode escrever ao mesmo tempo)</small></h2>
+      <table class="sp-tab sp-notas"><thead><tr><th>Pergunta-chave</th><th>Resposta</th></tr></thead><tbody>${g.anotacoes.map((a) => `
+        <tr><td>${esc(a.rotulo)}</td><td>${caixaAnotacao(a.id, a.rotulo, 2)}</td></tr>`).join("")}</tbody></table>
+      <h2>Observações</h2>${caixaAnotacao("observacoes", "Observações", 5)}
+      <div class="anot-aviso" id="anot-aviso" role="status"></div>
       <div class="sp-rodape">${esc(g.titulo)} · Maranata Marketing · uso interno</div>
     </article>`;
   saida(h);
   document.title = `Guia SPIN · ${e.negocio || ""}`;
   $("#voltar-plano").addEventListener("click", () => ir(`?id=${encodeURIComponent(j.codigo)}`));
+  anotacoesAoVivo(j.id);
 }
+
+// ---------------- anotações do guia: salvas no banco, várias pessoas ao mesmo tempo ----------------
+// Cada caixa salva sozinha 0,8 s depois que a pessoa para de digitar. A tela busca o que os outros escreveram
+// a cada 2 s. Quem está escrevendo numa caixa trava só aquela caixa (a trava é renovada a cada 8 s e vence em 20 s
+// se a página fechar); os outros veem "Fulano está escrevendo…" e podem escrever nas outras caixas.
+const caixaAnotacao = (id, rotulo, linhas) => `<textarea class="anot${id === "observacoes" ? " anot-obs" : ""}" data-campo="${esc(id)}" rows="${linhas}" maxlength="5000" placeholder="Escreva aqui…" aria-label="${esc(rotulo)}"></textarea><div class="anot-st" data-st="${esc(id)}"></div>`;
+let anotLoop = null;
+function anotacoesAoVivo(diagId) {
+  clearInterval(anotLoop);
+  const Q = `?anotacoes=${encodeURIComponent(diagId)}`;
+  const caixas = $$("textarea.anot");
+  if (!caixas.length) return;
+  const est = Object.fromEntries(caixas.map((ta) => [ta.dataset.campo, { foco: false, sujo: false, travada: false, timer: null, pulso: null, fila: Promise.resolve() }]));
+  const ativo = () => document.body.contains(caixas[0]);
+  const st = (c, t, cls = "") => { const el = $(`[data-st="${c}"]`); if (el) { el.textContent = t; el.className = "anot-st" + (cls ? " " + cls : ""); } };
+  const hora = (iso) => (iso ? new Date(iso).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) : "");
+  const altura = (ta) => { ta.style.height = "auto"; ta.style.height = ta.scrollHeight + 2 + "px"; };
+  const salvoPor = (c, por, em) => st(c, por ? `Salvo · ${por}${em ? " às " + hora(em) : ""}` : "");
+  const travar = (ta, nome) => { est[ta.dataset.campo].travada = true; ta.readOnly = true; ta.classList.add("travada"); st(ta.dataset.campo, `${nome} está escrevendo…`, "outro"); };
+  const destravar = (ta) => { est[ta.dataset.campo].travada = false; ta.readOnly = false; ta.classList.remove("travada"); };
+  const aviso = (t) => { const a = $("#anot-aviso"); if (a) a.textContent = t; };
+  // os pedidos de cada caixa vão em fila: o "soltar" nunca chega antes do último "salvar" (que pegaria a trava de novo)
+  const enviar = (c, acao, texto) => {
+    const e = est[c];
+    const p = e.fila.then(() => api(Q, { method: "POST", body: { campo: c, acao, ...(acao === "salvar" ? { texto } : {}) } }));
+    e.fila = p.catch(() => null);
+    return p;
+  };
+
+  async function salvar(ta) {
+    const c = ta.dataset.campo, e = est[c];
+    clearTimeout(e.timer);
+    if (!e.sujo || !sessao) return;
+    e.sujo = false; st(c, "Salvando…");
+    const r = await enviar(c, "salvar", ta.value); // o texto é lido aqui, antes de qualquer espera
+    if (!r) return;
+    if (r.ok) { if (!e.sujo) salvoPor(c, r.j.salvo_por, r.j.salvo_em); aviso(""); return; }
+    e.sujo = true;
+    if (r.status === 409) { st(c, `Não salvou: ${r.j.editando || "outra pessoa"} pegou esta caixa. Copie o seu texto antes de sair dela.`, "erro"); return; }
+    st(c, r.j.erro || "Não salvou. Tentando de novo…", "erro");
+    e.timer = setTimeout(() => salvar(ta), 3000);
+  }
+
+  for (const ta of caixas) {
+    const c = ta.dataset.campo, e = est[c];
+    // entrar na caixa (clique, ou digitar numa caixa que destravou com o cursor já nela): pega a trava e a renova
+    const assumir = async () => {
+      if (e.travada || e.foco) return;
+      e.foco = true;
+      clearInterval(e.pulso);
+      e.pulso = setInterval(() => { if (e.foco && ativo()) enviar(c, "editar"); else clearInterval(e.pulso); }, 8000);
+      const r = await enviar(c, "editar");
+      if (!r || r.status !== 409) return;
+      e.foco = false; clearInterval(e.pulso);
+      if (!e.sujo) { ta.value = r.j.texto ?? ta.value; altura(ta); }
+      travar(ta, r.j.editando || "Outra pessoa"); ta.blur();
+    };
+    ta.addEventListener("focus", assumir);
+    ta.addEventListener("input", () => {
+      if (!e.foco) assumir();
+      e.sujo = true; altura(ta); st(c, "Digitando…");
+      clearTimeout(e.timer); e.timer = setTimeout(() => salvar(ta), 800);
+    });
+    ta.addEventListener("blur", async () => {
+      e.foco = false; clearInterval(e.pulso);
+      if (e.travada) return; // a caixa é de outra pessoa: não há o que soltar
+      await salvar(ta);
+      if (sessao && !e.sujo) enviar(c, "soltar"); // vai na fila, depois do último salvar
+    });
+  }
+
+  let carregando = false;
+  async function carregar() {
+    if (!ativo()) { clearInterval(anotLoop); return; }
+    if (document.hidden || carregando) return;
+    carregando = true;
+    const r = await api(Q).finally(() => { carregando = false; });
+    if (!r || !ativo()) return;
+    if (!r.ok) { aviso(r.status === 0 ? "Sem conexão: as anotações vão sincronizar quando a internet voltar." : (r.j.erro || "Não foi possível atualizar as anotações.")); return; }
+    aviso("");
+    for (const ta of caixas) {
+      const c = ta.dataset.campo, e = est[c], v = r.j.campos?.[c];
+      if (e.foco || e.sujo) continue; // a caixa em que eu estou escrevendo não muda por fora
+      const texto = v?.texto || "";
+      if (ta.value !== texto) { ta.value = texto; altura(ta); }
+      if (v?.editando) travar(ta, v.editando); else { destravar(ta); salvoPor(c, v?.salvo_por, v?.salvo_em); }
+    }
+  }
+  carregar();
+  anotLoop = setInterval(carregar, 2000);
+  // saiu do guia (voltar, menu, outra página) ou escondeu a aba: salva o que ficou pendente e solta as caixas
+  const pendentes = () => caixas.forEach((ta) => { const e = est[ta.dataset.campo]; clearInterval(e.pulso); if (e.sujo) salvar(ta); if (e.foco && sessao) { e.foco = false; enviar(ta.dataset.campo, "soltar"); } });
+  antesDeTrocarTela = () => { clearInterval(anotLoop); if (sessao) pendentes(); };
+  anotSujas = () => (ativo() ? caixas.filter((ta) => est[ta.dataset.campo].sujo) : []);
+  anotSalvar = (ta) => salvar(ta);
+}
+let anotSujas = () => [], anotSalvar = () => {};
+// aba escondida: salva na hora o que estava esperando; fechar a página com texto não salvo pede confirmação
+document.addEventListener("visibilitychange", () => { if (document.hidden) anotSujas().forEach((ta) => anotSalvar(ta)); });
+window.addEventListener("beforeunload", (ev) => { if (anotSujas().length) { anotSujas().forEach((ta) => anotSalvar(ta)); ev.preventDefault(); } });
 
 // ---------------- equipe (só administradores) ----------------
 async function telaEquipe() {
