@@ -19,6 +19,7 @@ import { auditar, ROTULOS_RESPOSTAS } from "./auditoria.ts";
 import { LOGO_EMAIL_PNG_BASE64 } from "./logo_email.ts";
 import { qualificar } from "./qualificacao.ts";
 import { verificarPresencaIA } from "./ia.ts";
+import { criarAreaInterna } from "./area_interna.ts";
 
 // tarefas que continuam depois da resposta (Supabase Edge Runtime)
 declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void } | undefined;
@@ -116,6 +117,9 @@ Deno.serve(async (req) => {
     }
     if (ehApify) return await avancar(req, u);
     const ipReq = ipDe(req) || "sem-ip";
+    // área interna da equipe (login, lista de diagnósticos, equipe): cada rota tem os próprios limites
+    const area = await areaInterna.rotear(req, u);
+    if (area) return area;
     if (req.method === "GET" && u.searchParams.has("interno")) {
       // chave errada também conta como tentativa: 10 por minuto por conexão, para ninguém ficar chutando a chave
       if (estourou(`int:${ipReq}`, 10, 60_000)) return muitas(req, "Muitas tentativas. Aguarde um minuto.");
@@ -416,6 +420,28 @@ async function rodarIA(row: any) {
   // se os robôs já terminaram, é este aviso que monta o relatório
   try { await processar(row.id, true); } catch (e) { console.error("ia processar", e); }
 }
+
+// ---------------- ÁREA INTERNA (login da equipe) ----------------
+// e-mail da equipe (convite e nova senha): pelo Resend, com a logo anexada como nos e-mails do relatório
+async function enviarEmailEquipe(para: string, assunto: string, html: string, texto: string) {
+  if (!RESEND_API_KEY) { console.error("email equipe: sem RESEND_API_KEY"); return false; }
+  try {
+    const res = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${RESEND_API_KEY}` },
+      body: JSON.stringify({ from: EMAIL_REMETENTE, to: [para], subject: assunto, html, text: texto,
+        attachments: [{ filename: "logo-maranata.png", content: LOGO_EMAIL_PNG_BASE64, content_type: "image/png", content_id: "logo-maranata" }] }),
+    });
+    if (!res.ok) console.error("email equipe", res.status, await res.text());
+    return res.ok;
+  } catch (e) { console.error("email equipe", e); return false; }
+}
+const areaInterna = criarAreaInterna({
+  db, json, estourou, muitas, ipDe, enviarEmail: enviarEmailEquipe,
+  supabaseUrl: env("SUPABASE_URL"), anonKey: env("SUPABASE_ANON_KEY"),
+  paginaInterna: env("PAGINA_INTERNA", "https://diagnostico.maranatamarketing.com/interno"),
+  emailPrimeiroAdmin: EMAIL_COPIA,
+});
 
 // ---------------- GET ?interno: plano de ação completo, só para a equipe ----------------
 // Pede o ID do diagnóstico e a chave da equipe (secret INTERNO_CHAVE), enviada no cabeçalho x-chave-interna.
