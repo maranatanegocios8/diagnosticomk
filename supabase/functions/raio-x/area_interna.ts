@@ -142,8 +142,11 @@ export function criarAreaInterna(d: Deps) {
       if (!m) return ok(req, { erro: "Este link expirou. Peça um novo." }, 401);
       const porLink = m.amr.some((x) => ["recovery", "invite", "otp", "magiclink"].includes(x));
       if (!porLink) return ok(req, { erro: "Para trocar a senha, use o link enviado por e-mail." }, 403);
-      if (m.amr.includes("recovery")) {
-        const em = Date.parse(m.user?.app_metadata?.recuperacao_em || "");
+      // o Auth marca a sessão do link de nova senha como "otp", igual à do convite: o que diferencia é o pedido
+      // de nova senha registrado por ?auth=recuperar. Havendo um, o link vale 1 hora a partir dele.
+      const pedido = m.user?.app_metadata?.recuperacao_em;
+      if (pedido) {
+        const em = Date.parse(pedido);
         if (!em || Date.now() - em > RECUPERACAO_MS) return ok(req, { erro: "Este link expirou. Peça um novo." }, 401);
       }
       const b = await corpo(req);
@@ -157,11 +160,103 @@ export function criarAreaInterna(d: Deps) {
     return ok(req, { erro: "Rota não encontrada." }, 404);
   }
 
+  // ---------------- ?lista: tabela de diagnósticos ----------------
+  async function rotaLista(req: Request, u: URL): Promise<Response> {
+    const m = await membroDe(req);
+    if (!m) return ok(req, { erro: "Entre novamente." }, 401);
+    const pagina = Math.max(1, Math.min(10_000, Math.floor(Number(u.searchParams.get("pagina")) || 1)));
+    const busca = limparBusca(u.searchParams.get("q") || "");
+    let q = db.from("raio_x_lista").select("id,created_at,negocio,segmento,cidade,score,temperatura,status,expirado", { count: "exact" });
+    if (busca && "codigo" in busca) q = q.gte("id", `${busca.codigo}-0000-0000-0000-000000000000`).lte("id", `${busca.codigo}-ffff-ffff-ffff-ffffffffffff`);
+    else if (busca) q = q.or(`negocio.ilike.*${busca.texto}*,nome.ilike.*${busca.texto}*,cidade.ilike.*${busca.texto}*`);
+    const de = (pagina - 1) * POR_PAGINA;
+    const { data, count, error } = await q.order("created_at", { ascending: false }).range(de, de + POR_PAGINA - 1);
+    if (error) { console.error("lista", error); return ok(req, { erro: "Não foi possível carregar a lista." }, 500); }
+    const itens = (data || []).map((r: any) => ({
+      id: r.id, codigo: String(r.id).slice(0, 8).toUpperCase(), criado_em: r.created_at,
+      negocio: r.negocio, segmento: r.segmento, cidade: r.cidade,
+      nota: typeof r.score === "number" ? Math.round(r.score) / 10 : null,
+      temperatura: r.temperatura ?? null, status: r.status, rotulo: rotuloStatus({ status: r.status, expirado: !!r.expirado }),
+    }));
+    return ok(req, { itens, total: count ?? itens.length, pagina, por_pagina: POR_PAGINA });
+  }
+
+  // ---------------- ?equipe ----------------
+  async function convidar(email: string, nome: string, papel: Papel, por: string | null): Promise<{ erro?: string; status?: number }> {
+    const { data: ja } = await db.from(EQUIPE).select("user_id").eq("email", email).maybeSingle();
+    if (ja) return { erro: "Essa pessoa já faz parte da equipe.", status: 409 };
+    const { data, error } = await db.auth.admin.generateLink({ type: "invite", email, options: { redirectTo: d.paginaInterna, data: { nome } } });
+    const link = (data as any)?.properties?.action_link, id = (data as any)?.user?.id;
+    if (error || !link || !id) { console.error("convidar", error); return { erro: "Não foi possível convidar esse e-mail.", status: 400 }; }
+    const { error: e2 } = await db.from(EQUIPE).insert({ user_id: id, email, nome, papel, convidado_por: por });
+    if (e2) { console.error("convidar equipe", e2); await db.auth.admin.deleteUser(id); return { erro: "Não foi possível convidar esse e-mail.", status: 400 }; }
+    const e = emailEquipe("convite", link, nome);
+    const enviou = await d.enviarEmail(email, e.assunto, e.html, e.texto);
+    if (!enviou) return { erro: "A pessoa foi incluída, mas o e-mail do convite não saiu. Remova e convide de novo.", status: 502 };
+    return {};
+  }
+
+  async function rotaEquipe(req: Request, acao: string): Promise<Response> {
+    const ip = d.ipDe(req) || "sem-ip";
+
+    // primeira conta: só com a equipe vazia, e sempre para o e-mail configurado no servidor (nunca o do pedido)
+    if (acao === "iniciar" && req.method === "POST") {
+      if (d.estourou(`iniciar:${ip}`, 3, 60 * 60_000)) return d.muitas(req, "Muitas tentativas. Tente mais tarde.", 600);
+      const { count } = await db.from(EQUIPE).select("user_id", { count: "exact", head: true });
+      if ((count ?? 1) > 0 || !emailOk(d.emailPrimeiroAdmin)) return ok(req, { erro: "A equipe já foi criada." }, 409);
+      const r = await convidar(normEmail(d.emailPrimeiroAdmin), "Administrador", "admin", null);
+      return r.erro ? ok(req, { erro: r.erro }, r.status) : ok(req, { ok: true, mensagem: "Convite enviado para o e-mail da Maranata." });
+    }
+
+    const m = await membroDe(req);
+    if (!m) return ok(req, { erro: "Entre novamente." }, 401);
+    if (m.papel !== "admin") return ok(req, { erro: "Só administradores gerenciam a equipe." }, 403);
+
+    if (acao === "" && req.method === "GET") {
+      const { data: membros } = await db.from(EQUIPE).select("user_id,email,nome,papel,criado_em").order("criado_em");
+      const { data: us } = await db.auth.admin.listUsers({ perPage: 1000 });
+      const entrou = new Map((us?.users || []).map((x: any) => [x.id, !!x.last_sign_in_at]));
+      return ok(req, { membros: (membros || []).map((x: any) => ({ ...x, pendente: !entrou.get(x.user_id), voce: x.user_id === m.id })) });
+    }
+
+    if (acao === "convidar" && req.method === "POST") {
+      if (d.estourou(`convidar:${m.id}`, 20, 60 * 60_000)) return d.muitas(req, "Muitos convites seguidos. Tente mais tarde.", 600);
+      const b = await corpo(req);
+      const nome = String(b.nome ?? "").trim().slice(0, 80);
+      const papel: Papel = b.papel === "admin" ? "admin" : "membro";
+      if (!emailOk(b.email)) return ok(req, { erro: "Informe um e-mail válido." }, 400);
+      if (!nome) return ok(req, { erro: "Informe o nome da pessoa." }, 400);
+      const r = await convidar(normEmail(b.email), nome, papel, m.id);
+      return r.erro ? ok(req, { erro: r.erro }, r.status) : ok(req, { ok: true });
+    }
+
+    if (acao === "remover" && req.method === "POST") {
+      const b = await corpo(req);
+      const { data: alvo } = await db.from(EQUIPE).select("user_id,papel").eq("user_id", String(b.user_id || "")).maybeSingle();
+      if (!alvo) return ok(req, { erro: "Pessoa não encontrada." }, 404);
+      const { data: admins } = await db.from(EQUIPE).select("user_id").eq("papel", "admin");
+      const motivo = motivoNaoRemover(alvo.user_id, m.id, (admins || []).map((x: any) => x.user_id), alvo.papel);
+      if (motivo) return ok(req, { erro: motivo }, 400);
+      await db.from(EQUIPE).delete().eq("user_id", alvo.user_id);
+      const { error } = await db.auth.admin.deleteUser(alvo.user_id);
+      if (error) console.error("remover", error);
+      return ok(req, { ok: true });
+    }
+
+    return ok(req, { erro: "Rota não encontrada." }, 404);
+  }
+
   // devolve a resposta se a rota é da área interna; null se não é
   async function rotear(req: Request, u: URL): Promise<Response | null> {
+    const ip = d.ipDe(req) || "sem-ip";
     if (u.searchParams.has("auth")) return await rotaAuth(req, u.searchParams.get("auth") || "");
+    if (u.searchParams.has("lista") || u.searchParams.has("equipe")) {
+      if (d.estourou(`area:${ip}`, 120, 60_000)) return d.muitas(req, "Muitas consultas seguidas. Aguarde um minuto.");
+      if (u.searchParams.has("lista") && req.method === "GET") return await rotaLista(req, u);
+      if (u.searchParams.has("equipe")) return await rotaEquipe(req, u.searchParams.get("equipe") || "");
+    }
     return null;
   }
 
-  return { membroDe, rotear, POR_PAGINA, rotuloStatus, limparBusca, motivoNaoRemover };
+  return { membroDe, rotear };
 }

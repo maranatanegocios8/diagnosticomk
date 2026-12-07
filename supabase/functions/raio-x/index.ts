@@ -76,7 +76,7 @@ function cors(req: Request) {
   return {
     "Access-Control-Allow-Origin": permitido,
     "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-    "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-chave-interna",
+    "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
     "Vary": "Origin",
   };
 }
@@ -121,8 +121,8 @@ Deno.serve(async (req) => {
     const area = await areaInterna.rotear(req, u);
     if (area) return area;
     if (req.method === "GET" && u.searchParams.has("interno")) {
-      // chave errada também conta como tentativa: 10 por minuto por conexão, para ninguém ficar chutando a chave
-      if (estourou(`int:${ipReq}`, 10, 60_000)) return muitas(req, "Muitas tentativas. Aguarde um minuto.");
+      // exige login da equipe; o limite segura rajadas da mesma conexão
+      if (estourou(`int:${ipReq}`, 30, 60_000)) return muitas(req, "Muitas consultas seguidas. Aguarde um minuto.");
       return await consultarInterno(req, u);
     }
     if (req.method === "GET" && estourou(`le:${ipReq}`, LIMITE_LEITURAS_MIN, 60_000)) return muitas(req, "Muitas consultas seguidas. Aguarde um minuto.");
@@ -444,20 +444,11 @@ const areaInterna = criarAreaInterna({
 });
 
 // ---------------- GET ?interno: plano de ação completo, só para a equipe ----------------
-// Pede o ID do diagnóstico e a chave da equipe (secret INTERNO_CHAVE), enviada no cabeçalho x-chave-interna.
+// Exige o login de alguém da equipe (Authorization: Bearer, conferido em area_interna.ts).
 // Recalcula a auditoria a partir dos dados salvos: funciona também para diagnósticos feitos antes desta consulta existir.
-const INTERNO_CHAVE = env("INTERNO_CHAVE");
-async function iguais(a: string, b: string) {
-  const enc = new TextEncoder();
-  const [ha, hb] = await Promise.all([crypto.subtle.digest("SHA-256", enc.encode(a)), crypto.subtle.digest("SHA-256", enc.encode(b))]);
-  const x = new Uint8Array(ha), y = new Uint8Array(hb);
-  let d = 0; for (let i = 0; i < x.length; i++) d |= x[i] ^ y[i];
-  return d === 0;
-}
 async function consultarInterno(req: Request, u: URL) {
   const naoAchou = () => json(req, { erro: "Não encontrado." }, 404);
-  if (!INTERNO_CHAVE || INTERNO_CHAVE.length < 16) return naoAchou();                      // sem chave configurada, a consulta não existe
-  if (!(await iguais(req.headers.get("x-chave-interna") || "", INTERNO_CHAVE))) return json(req, { erro: "Chave inválida." }, 401);
+  if (!(await areaInterna.membroDe(req))) return json(req, { erro: "Entre novamente." }, 401);
   // aceita o ID completo ou o código de 8 letras que aparece no relatório, no PDF, no e-mail e no WhatsApp
   const id = (u.searchParams.get("interno") || "").trim().toLowerCase();
   let row: any = null;
@@ -469,7 +460,8 @@ async function consultarInterno(req: Request, u: URL) {
     row = data?.[0] ?? null;
   } else return json(req, { erro: "Informe o código de 8 caracteres ou o ID completo." }, 400);
   if (!row) return naoAchou();
-  if (row.status !== "done" || !row.dados) return json(req, { erro: "Este diagnóstico ainda não terminou." }, 409);
+  if (row.status === "done" && !row.dados) return json(req, { erro: "Os dados deste diagnóstico já expiraram (mais de 12 meses)." }, 410);
+  if (row.status !== "done") return json(req, { erro: "Este diagnóstico ainda não terminou." }, 409);
   const a = auditar(row.dados, row.respostas || {}, { negocio: row.negocio, segmento: row.segmento, cidade: row.cidade });
   const r = json(req, {
     id: row.id, codigo: String(row.id).slice(0, 8).toUpperCase(), criado_em: row.created_at,
