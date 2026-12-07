@@ -1,5 +1,32 @@
 import { assert, assertEquals } from "jsr:@std/assert@1";
-import { emailEquipe, limparBusca, motivoNaoRemover, rotuloStatus, validarSenha } from "./equipe.ts";
+import { emailEquipe, limparBusca, linkAindaVale, mensagemFalhaLogin, motivoNaoRemover, rotuloStatus, sessaoDeLink, validarSenha } from "./equipe.ts";
+
+Deno.test("sessaoDeLink: sessão aberta por link de e-mail (e não por senha)", () => {
+  assertEquals(sessaoDeLink(["otp"]), true);
+  assertEquals(sessaoDeLink(["recovery"]), true);
+  assertEquals(sessaoDeLink(["invite"]), true);
+  assertEquals(sessaoDeLink(["password"]), false);
+  assertEquals(sessaoDeLink(["password", "otp"]), false);
+  assertEquals(sessaoDeLink([]), false);
+});
+
+Deno.test("linkAindaVale: nova senha 1 h desde o pedido; convite 24 h desde o convite; sem nenhum dos dois, não vale", () => {
+  const agora = Date.parse("2026-12-07T12:00:00Z");
+  assertEquals(linkAindaVale({ recuperacao_em: "2026-12-07T11:30:00Z" }, agora), true);
+  assertEquals(linkAindaVale({ recuperacao_em: "2026-12-07T10:30:00Z" }, agora), false);
+  assertEquals(linkAindaVale({ invited_at: "2026-12-06T20:00:00Z" }, agora), true);
+  assertEquals(linkAindaVale({ invited_at: "2026-12-05T20:00:00Z" }, agora), false);
+  assertEquals(linkAindaVale({}, agora), false);
+  // havendo pedido de nova senha, vale a regra de 1 h mesmo que o convite seja recente
+  assertEquals(linkAindaVale({ recuperacao_em: "2026-12-07T09:00:00Z", invited_at: "2026-12-07T08:00:00Z" }, agora), false);
+});
+
+Deno.test("mensagemFalhaLogin: limite ou falha do Auth não vira 'senha incorreta'", () => {
+  assertEquals(mensagemFalhaLogin(400), "E-mail ou senha incorretos.");
+  assertEquals(mensagemFalhaLogin(401), "E-mail ou senha incorretos.");
+  assert(/aguarde/i.test(mensagemFalhaLogin(429)));
+  assert(/instantes|tente/i.test(mensagemFalhaLogin(503)));
+});
 
 Deno.test("validarSenha: mínimo de 10 caracteres e sem espaço nas pontas", () => {
   assert(validarSenha("123456789") !== null);

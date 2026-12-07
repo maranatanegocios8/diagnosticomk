@@ -13,6 +13,27 @@ export function validarSenha(s: string): string | null {
   return null;
 }
 
+// sessão aberta por um link de e-mail (convite ou nova senha), e não pela senha: só serve para criar a senha
+const METODOS_LINK = ["otp", "recovery", "invite", "magiclink"];
+export function sessaoDeLink(amr: string[]): boolean {
+  return amr.length > 0 && amr.every((m) => METODOS_LINK.includes(m));
+}
+
+// o link ainda vale? Nova senha: 1 h desde o pedido feito pela área interna. Convite: 24 h desde o convite.
+// Sem nenhum dos dois (ex.: e-mail de recuperação pedido direto ao Supabase), não vale.
+export function linkAindaVale(u: { recuperacao_em?: string | null; invited_at?: string | null }, agora = Date.now()): boolean {
+  if (u.recuperacao_em) { const t = Date.parse(u.recuperacao_em); return !!t && agora - t <= 60 * 60_000; }
+  if (u.invited_at) { const t = Date.parse(u.invited_at); return !!t && agora - t <= 24 * 60 * 60_000; }
+  return false;
+}
+
+// resposta do Auth ao login -> o que a pessoa lê (limite do Auth ou falha dele não é "senha incorreta")
+export function mensagemFalhaLogin(status: number): string {
+  if (status === 429) return "Muitas tentativas de login no sistema. Aguarde alguns minutos e tente de novo.";
+  if (status >= 500) return "O login está indisponível agora. Tente de novo em instantes.";
+  return "E-mail ou senha incorretos.";
+}
+
 // status do banco -> o que a equipe lê na tabela
 export function rotuloStatus(r: { status: string; expirado: boolean }): Rotulo {
   if (r.status === "done") return r.expirado ? "Dados expirados" : "Pronto";

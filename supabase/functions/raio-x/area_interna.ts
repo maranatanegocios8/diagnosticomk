@@ -2,7 +2,7 @@
 // A página interna fala só com esta função; a função fala com o Auth. Toda rota (menos login, renovar,
 // recuperar e iniciar) exige "Authorization: Bearer <token>" de alguém que está na tabela raio_x_equipe.
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
-import { emailEquipe, limparBusca, motivoNaoRemover, rotuloStatus, validarSenha, type Papel } from "./equipe.ts";
+import { emailEquipe, limparBusca, linkAindaVale, mensagemFalhaLogin, motivoNaoRemover, rotuloStatus, sessaoDeLink, validarSenha, type Papel } from "./equipe.ts";
 
 export type Membro = { id: string; email: string; nome: string; papel: Papel; user: any; amr: string[] };
 
@@ -20,7 +20,6 @@ type Deps = {
 };
 
 const EQUIPE = "raio_x_equipe";
-const RECUPERACAO_MS = 60 * 60_000;   // o link de nova senha vale 1 hora (o de convite, 24 h, pela config do Auth)
 const POR_PAGINA = 50;
 const ERRO_LOGIN = "E-mail ou senha incorretos.";
 
@@ -48,14 +47,19 @@ export function criarAreaInterna(d: Deps) {
   }
 
   // quem está chamando: token válido no Auth + linha na tabela da equipe. Senão, null.
-  async function membroDe(req: Request): Promise<Membro | null> {
+  // Sessão aberta por link de e-mail (convite ou nova senha) só passa com aceitaLink (rotas de criar a senha)
+  // e só enquanto o link vale: ela não abre a lista nem os diagnósticos.
+  async function membroDe(req: Request, { aceitaLink = false } = {}): Promise<Membro | null> {
     const token = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "").trim();
     if (!token || token.split(".").length !== 3) return null;
+    const amr = amrDe(token);
+    if (sessaoDeLink(amr) && !aceitaLink) return null;
     const { data, error } = await db.auth.getUser(token);
     if (error || !data?.user) return null;
+    if (sessaoDeLink(amr) && !linkAindaVale({ recuperacao_em: data.user.app_metadata?.recuperacao_em, invited_at: data.user.invited_at })) return null;
     const { data: m } = await db.from(EQUIPE).select("user_id,email,nome,papel").eq("user_id", data.user.id).maybeSingle();
     if (!m) return null;
-    return { id: m.user_id, email: m.email, nome: m.nome, papel: m.papel, user: data.user, amr: amrDe(token) };
+    return { id: m.user_id, email: m.email, nome: m.nome, papel: m.papel, user: data.user, amr };
   }
 
   const usuario = (m: { email: string; nome: string; papel: string }) => ({ email: m.email, nome: m.nome, papel: m.papel });
@@ -93,7 +97,10 @@ export function criarAreaInterna(d: Deps) {
       if (d.estourou(`login:${ip}`, 5, 60_000)) return d.muitas(req, "Muitas tentativas. Aguarde um minuto.");
       if (d.estourou(`login-email:${email}`, 20, 60 * 60_000)) return d.muitas(req, "Muitas tentativas com este e-mail. Tente de novo mais tarde.", 600);
       const r = await auth("token?grant_type=password", { email, password: b.senha });
-      if (!r.ok) return ok(req, { erro: ERRO_LOGIN }, 401);
+      if (!r.ok) {
+        if (r.status === 429 || r.status >= 500) console.error("login: Auth respondeu", r.status);
+        return ok(req, { erro: mensagemFalhaLogin(r.status) }, r.status === 429 ? 429 : r.status >= 500 ? 503 : 401);
+      }
       const s = await sessao(req, r.j);
       return s ? ok(req, s) : ok(req, { erro: ERRO_LOGIN }, 401);
     }
@@ -109,13 +116,19 @@ export function criarAreaInterna(d: Deps) {
     }
 
     if (acao === "sair" && req.method === "POST") {
+      // encerra a sessão no Auth; se o token de acesso já venceu, usa o de renovação para chegar à mesma sessão
       const token = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "").trim();
-      if (token) await auth("logout?scope=local", {}, token).catch(() => null);
+      const b = await corpo(req);
+      const r = token ? await auth("logout?scope=local", {}, token).catch(() => ({ ok: false })) : { ok: false };
+      if (!r.ok && typeof b.refresh_token === "string" && b.refresh_token) {
+        const n = await auth("token?grant_type=refresh_token", { refresh_token: b.refresh_token }).catch(() => null);
+        if (n?.ok && n.j?.access_token) await auth("logout?scope=local", {}, n.j.access_token).catch(() => null);
+      }
       return ok(req, { ok: true });
     }
 
     if (acao === "eu" && req.method === "GET") {
-      const m = await membroDe(req);
+      const m = await membroDe(req, { aceitaLink: true });
       return m ? ok(req, { usuario: usuario(m) }) : ok(req, { erro: "Entre novamente." }, 401);
     }
 
@@ -138,22 +151,19 @@ export function criarAreaInterna(d: Deps) {
     }
 
     if (acao === "senha" && req.method === "POST") {
-      const m = await membroDe(req);
+      // só a sessão do link (convite: 24 h; nova senha: 1 h desde o pedido, ver linkAindaVale) cria a senha.
+      // O Auth marca as duas como "otp": o que diferencia é o pedido registrado por ?auth=recuperar.
+      const m = await membroDe(req, { aceitaLink: true });
       if (!m) return ok(req, { erro: "Este link expirou. Peça um novo." }, 401);
-      const porLink = m.amr.some((x) => ["recovery", "invite", "otp", "magiclink"].includes(x));
-      if (!porLink) return ok(req, { erro: "Para trocar a senha, use o link enviado por e-mail." }, 403);
-      // o Auth marca a sessão do link de nova senha como "otp", igual à do convite: o que diferencia é o pedido
-      // de nova senha registrado por ?auth=recuperar. Havendo um, o link vale 1 hora a partir dele.
-      const pedido = m.user?.app_metadata?.recuperacao_em;
-      if (pedido) {
-        const em = Date.parse(pedido);
-        if (!em || Date.now() - em > RECUPERACAO_MS) return ok(req, { erro: "Este link expirou. Peça um novo." }, 401);
-      }
+      if (!sessaoDeLink(m.amr)) return ok(req, { erro: "Para trocar a senha, use o link enviado por e-mail." }, 403);
       const b = await corpo(req);
       const erro = validarSenha(b.senha);
       if (erro) return ok(req, { erro }, 400);
       const { error } = await db.auth.admin.updateUserById(m.id, { password: b.senha, app_metadata: { recuperacao_em: null } });
       if (error) { console.error("senha", error); return ok(req, { erro: "Não foi possível salvar a senha. Tente de novo." }, 400); }
+      // senha nova derruba todas as outras sessões abertas dessa conta (quem pede nova senha pode ter perdido o acesso)
+      const token = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "").trim();
+      await auth("logout?scope=others", {}, token).catch(() => null);
       return ok(req, { ok: true });
     }
 

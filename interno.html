@@ -242,6 +242,13 @@ try { sessionStorage.removeItem("mk_chave"); } catch {}   // a chave antiga da e
 const SESSAO = "mk_sessao";
 let sessao = (() => { try { return JSON.parse(localStorage.getItem(SESSAO) || "null"); } catch { return null; } })();
 const salvarSessao = (s) => { sessao = s; try { s ? localStorage.setItem(SESSAO, JSON.stringify(s)) : localStorage.removeItem(SESSAO); } catch {} };
+const sessaoGuardada = () => { try { return JSON.parse(localStorage.getItem(SESSAO) || "null"); } catch { return null; } };
+// outra aba renovou ou saiu: esta aba passa a usar a mesma sessão (o token de renovação só vale uma vez)
+window.addEventListener("storage", (e) => {
+  if (e.key !== SESSAO) return;
+  sessao = sessaoGuardada();
+  if (!sessao && !$("#f-login") && !$("#f-senha")) telaLogin("Você saiu em outra aba.");
+});
 
 async function chamar(caminho, { method = "GET", body, token } = {}) {
   try {
@@ -254,6 +261,9 @@ async function chamar(caminho, { method = "GET", body, token } = {}) {
 // o token de renovação muda a cada uso: chamadas ao mesmo tempo esperam a mesma renovação
 let renovando = null;
 function renovar() {
+  // outra aba já renovou? usa a sessão dela em vez de gastar o token antigo
+  const g = sessaoGuardada();
+  if (g?.refresh_token && g.refresh_token !== sessao?.refresh_token) { sessao = g; return Promise.resolve(true); }
   if (!sessao?.refresh_token) return Promise.resolve(false);
   renovando = renovando || chamar("?auth=renovar", { method: "POST", body: { refresh_token: sessao.refresh_token } })
     .then((r) => { renovando = null; if (r.ok) { salvarSessao(r.j); return true; } return r.status === 0 ? null : false; });
@@ -266,7 +276,13 @@ async function api(caminho, opcoes = {}) {
   if (sessao.expires_at && sessao.expires_at * 1000 - Date.now() < 60_000) await renovar();
   let r = await chamar(caminho, { ...opcoes, token: sessao?.access_token });
   if (r.status === 401 && (await renovar())) r = await chamar(caminho, { ...opcoes, token: sessao.access_token });
-  if (r.status === 401) { salvarSessao(null); telaLogin("Sua sessão terminou. Entre novamente."); return null; }
+  if (r.status === 401) {
+    // só apaga a sessão guardada se ela ainda for a desta aba (outra aba pode ter entrado de novo)
+    const g = sessaoGuardada();
+    if (!g || g.refresh_token === sessao?.refresh_token) salvarSessao(null); else sessao = null;
+    telaLogin("Sua sessão terminou. Entre novamente.");
+    return null;
+  }
   return r;
 }
 
@@ -293,7 +309,8 @@ function desenharMenu(ativo) {
 }
 $$("#menu [data-ir]").forEach((b) => b.addEventListener("click", () => ir(b.dataset.ir === "equipe" ? "?equipe" : "")));
 $("#sair").addEventListener("click", async () => {
-  if (sessao?.access_token) await chamar("?auth=sair", { method: "POST", token: sessao.access_token });
+  // manda também o token de renovação: se o de acesso já venceu, a função encerra a sessão por ele
+  if (sessao?.access_token) await chamar("?auth=sair", { method: "POST", token: sessao.access_token, body: { refresh_token: sessao.refresh_token } });
   salvarSessao(null);
   history.pushState(null, "", BASE);
   telaLogin("Você saiu.", true);
