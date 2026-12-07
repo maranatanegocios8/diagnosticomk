@@ -9,7 +9,7 @@
 <title>Plano interno · Diagnóstico MK</title>
 <link rel="icon" type="image/png" sizes="48x48" href="favicon.png">
 <!-- USO INTERNO DA MARANATA. Não linkar em nenhuma página pública.
-     Abre o plano de ação completo (guia de cada ação e passo a passo por área) de um diagnóstico, pelo código e a chave da equipe. -->
+     Área da equipe com login: tabela de todos os diagnósticos, o plano de ação completo de cada um e a gestão da equipe. -->
 <style>
 :root{
   --fundo:#0B0A14;--fundo-2:#110F1F;--card:#17142A;--card-2:#1D1934;--linha:rgba(255,255,255,.08);--linha-2:rgba(255,255,255,.14);
@@ -26,6 +26,7 @@ button{font:600 14px system-ui,sans-serif;border:0;border-radius:999px;padding:1
 button.fio{background:transparent;color:var(--t1);border:1px solid var(--linha-2)}
 button.fio:hover{background:rgba(255,255,255,.06)}
 button.mini{padding:6px 12px;font-size:12.5px}
+button:disabled{opacity:.4;cursor:default}
 input{font:inherit;color:var(--t1);background:var(--fundo-2);padding:11px 13px;border:1px solid var(--linha-2);border-radius:12px;width:100%;outline:0}
 input:focus{border-color:var(--roxo)}
 .mono{font-family:ui-monospace,"IBM Plex Mono",Consolas,monospace;letter-spacing:.04em}
@@ -37,12 +38,52 @@ input:focus{border-color:var(--roxo)}
 .barra .marca{display:flex;align-items:center;gap:8px;font-weight:700}
 .barra .marca img{width:24px;height:24px;border-radius:6px}
 .barra .marca small{font-weight:500;color:var(--t3);margin-left:4px}
-.barra form{display:flex;gap:8px;margin-left:auto;align-items:center;flex-wrap:wrap}
-.barra form input{width:170px;padding:8px 11px;border-radius:10px}
-.barra form input#chave{width:150px}
-.barra .lembrar{display:flex;gap:6px;align-items:center;font-size:12.5px;color:var(--t2)}
-.barra .lembrar input{width:auto}
+.menu{display:flex;gap:8px;margin-left:auto;align-items:center;flex-wrap:wrap}
+.menu[hidden],.menu [hidden]{display:none}
+.menu .ativo{background:var(--roxo-bg);border-color:rgba(139,92,246,.45);color:var(--t1)}
+.menu .quem{font-size:13px;color:var(--t3);margin:0 4px}
 #msg{max-width:1180px;margin:10px auto 0;padding:0 16px;color:#FCA5A5;font-size:14px;min-height:0}
+#msg.bom{color:var(--mint)}
+
+/* --------- login e criar senha --------- */
+.entrada{max-width:400px;margin:8vh auto 60px;padding:0 16px}
+.entrada .card{display:grid;gap:12px;padding:26px}
+.entrada h1{margin:0;font-size:22px}
+.entrada p{margin:0;color:var(--t2);font-size:14px}
+.entrada label{display:grid;gap:6px;font-size:13px;color:var(--t2)}
+.entrada button[type=submit]{width:100%;padding:12px}
+.entrada .link{background:none;border:0;padding:0;color:var(--roxo-2);font-weight:500;font-size:13.5px;justify-self:center;text-decoration:underline}
+
+/* --------- tabela de diagnósticos --------- */
+.pagina{max-width:1180px;margin:0 auto;padding:22px 16px 80px;display:grid;gap:14px}
+.topo-lista{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.topo-lista h1{margin:0;font-size:22px;flex:1}
+.topo-lista input{max-width:340px}
+.tabela-rola{overflow-x:auto;border:1px solid var(--linha);border-radius:var(--raio);background:var(--card)}
+table.diag{width:100%;border-collapse:collapse;font-size:14px;min-width:820px}
+table.diag th{text-align:left;font-size:11.5px;color:var(--t3);text-transform:uppercase;letter-spacing:.06em;font-weight:600;padding:11px 12px;border-bottom:1px solid var(--linha);white-space:nowrap}
+table.diag td{padding:11px 12px;border-bottom:1px solid var(--linha);vertical-align:middle}
+table.diag tr:last-child td{border-bottom:0}
+table.diag tr.abre{cursor:pointer}
+table.diag tr.abre:hover td{background:rgba(255,255,255,.04)}
+table.diag tr.abre:focus-visible{outline:2px solid var(--roxo);outline-offset:-2px}
+table.diag .emp{font-weight:600}
+table.diag .sub{color:var(--t3);font-size:12.5px}
+.st{font-size:12px;font-weight:700;padding:3px 9px;border-radius:999px;white-space:nowrap;background:rgba(255,255,255,.06);color:var(--t2)}
+.st.pronto{background:rgba(34,197,94,.14);color:#86EFAC}
+.st.processando{background:rgba(234,179,8,.14);color:#FDE68A}
+.st.falhou{background:rgba(239,68,68,.14);color:#FCA5A5}
+.temp{font-size:12.5px;font-weight:600;text-transform:capitalize}
+.temp.quente{color:#FB923C}.temp.morno{color:#FDE68A}.temp.frio{color:#93C5FD}
+.paginacao{display:flex;gap:10px;align-items:center;justify-content:space-between;color:var(--t3);font-size:13px;flex-wrap:wrap}
+
+/* --------- equipe --------- */
+.membros{display:grid;gap:8px}
+.membro{display:flex;gap:12px;align-items:center;justify-content:space-between;background:var(--card);border:1px solid var(--linha);border-radius:12px;padding:12px 14px;flex-wrap:wrap}
+.membro .sub{color:var(--t3);font-size:12.5px}
+.convidar{display:grid;grid-template-columns:1fr 1fr 160px auto;gap:8px;align-items:end}
+.convidar label{display:grid;gap:6px;font-size:13px;color:var(--t2)}
+select{font:inherit;color:var(--t1);background:var(--fundo-2);padding:11px 13px;border:1px solid var(--linha-2);border-radius:12px;width:100%}
 
 /* --------- layout --------- */
 .wrap{max-width:1180px;margin:0 auto;padding:22px 16px 80px;display:grid;grid-template-columns:220px 1fr;gap:28px;align-items:start}
@@ -143,8 +184,8 @@ details[open] .seta{transform:rotate(90deg)}
   .kpis{grid-template-columns:repeat(2,1fr)}
   .grade,.duas{grid-template-columns:1fr}
   .corpo{padding-left:16px}
-  .barra form{margin-left:0;width:100%}
-  .barra form input,.barra form input#chave{flex:1;width:auto;min-width:120px}
+  .menu{margin-left:0;width:100%}
+  .convidar{grid-template-columns:1fr}
 }
 @media (max-width:520px){ .cab{grid-template-columns:1fr} .tags .pill:not(.alta){display:none} }
 
@@ -165,19 +206,19 @@ details[open] .seta{transform:rotate(90deg)}
 <body>
 <header class="barra">
   <div class="barra-in">
-    <div class="marca"><img src="favicon.png" alt="">Diagnóstico MK<small>plano interno</small></div>
-    <form id="f" autocomplete="off">
-      <input id="id" class="mono" placeholder="Código (ex.: D9288B91)" spellcheck="false" aria-label="Código do diagnóstico">
-      <input id="chave" type="password" placeholder="Chave da equipe" spellcheck="false" aria-label="Chave da equipe">
-      <span class="lembrar"><input type="checkbox" id="lembrar"><label for="lembrar">lembrar</label></span>
-      <button type="submit">Abrir plano</button>
-    </form>
+    <div class="marca"><img src="favicon.png" alt="">Diagnóstico MK<small>área interna</small></div>
+    <nav class="menu" id="menu" hidden>
+      <button type="button" class="fio mini" data-ir="lista">Diagnósticos</button>
+      <button type="button" class="fio mini" data-ir="equipe" id="menu-equipe" hidden>Equipe</button>
+      <span class="quem" id="quem"></span>
+      <button type="button" class="fio mini" id="sair">Sair</button>
+    </nav>
   </div>
 </header>
 <div id="msg" role="alert"></div>
 
 <div id="saida">
-  <div class="vazio"><b>Plano de ação completo</b>Uso interno da Maranata. Cole o código que o cliente mandou no WhatsApp (ou que aparece no PDF dele) e a chave da equipe.</div>
+  <div class="vazio">Carregando…</div>
 </div>
 
 <script>
@@ -192,29 +233,276 @@ const slug = (s) => String(s).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,
 const guardar = (k, v) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} };
 const ler = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
 
-// a chave fica só nesta aba (sessionStorage), e só se a pessoa pedir
-try { const k = sessionStorage.getItem("mk_chave"); if (k) { $("#chave").value = k; $("#lembrar").checked = true; } } catch {}
-const idUrl = new URLSearchParams(location.search).get("id"); if (idUrl) $("#id").value = idUrl;
+const SENHA_MIN = 10;
+const msg = (t = "", bom = false) => { $("#msg").textContent = t; $("#msg").classList.toggle("bom", bom); };
+const saida = (html) => { $("#saida").innerHTML = html; };
+try { sessionStorage.removeItem("mk_chave"); } catch {}   // a chave antiga da equipe não existe mais
 
-$("#f").addEventListener("submit", async (ev) => {
-  ev.preventDefault();
-  const bruto = $("#id").value.trim();
-  const id = (bruto.match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i) || bruto.match(/\b[0-9a-f]{8}\b/i) || [])[0];
-  const chave = $("#chave").value.trim();
-  $("#msg").textContent = "";
-  if (!id) return ($("#msg").textContent = "Cole o código de 8 caracteres (ex.: D9288B91) ou o ID completo.");
-  if (!chave) return ($("#msg").textContent = "Informe a chave da equipe.");
-  try { if ($("#lembrar").checked) sessionStorage.setItem("mk_chave", chave); else sessionStorage.removeItem("mk_chave"); } catch {}
-  $("#saida").innerHTML = '<div class="vazio">Carregando…</div>';
+// ---------------- sessão (fica neste navegador até a pessoa sair) ----------------
+const SESSAO = "mk_sessao";
+let sessao = (() => { try { return JSON.parse(localStorage.getItem(SESSAO) || "null"); } catch { return null; } })();
+const salvarSessao = (s) => { sessao = s; try { s ? localStorage.setItem(SESSAO, JSON.stringify(s)) : localStorage.removeItem(SESSAO); } catch {} };
+
+async function chamar(caminho, { method = "GET", body, token } = {}) {
   try {
-    const r = await fetch(`${API_URL}?interno=${encodeURIComponent(id)}`, { headers: { "x-chave-interna": chave }, cache: "no-store" });
-    const j = await r.json();
-    if (!r.ok) { $("#saida").innerHTML = '<div class="vazio">Nada para mostrar.</div>'; $("#msg").textContent = j.erro || "Não foi possível abrir."; return; }
-    history.replaceState(null, "", `?id=${encodeURIComponent(j.codigo)}`);
-    desenhar(j);
-  } catch { $("#saida").innerHTML = '<div class="vazio">Nada para mostrar.</div>'; $("#msg").textContent = "Falha de conexão. Tente de novo."; }
+    const r = await fetch(API_URL + caminho, { method, cache: "no-store",
+      headers: { ...(body ? { "Content-Type": "application/json" } : {}), ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+      body: body ? JSON.stringify(body) : undefined });
+    return { ok: r.ok, status: r.status, j: await r.json().catch(() => ({})) };
+  } catch { return { ok: false, status: 0, j: { erro: "Falha de conexão. Tente de novo." } }; }
+}
+// o token de renovação muda a cada uso: chamadas ao mesmo tempo esperam a mesma renovação
+let renovando = null;
+function renovar() {
+  if (!sessao?.refresh_token) return Promise.resolve(false);
+  renovando = renovando || chamar("?auth=renovar", { method: "POST", body: { refresh_token: sessao.refresh_token } })
+    .then((r) => { renovando = null; if (r.ok) { salvarSessao(r.j); return true; } return r.status === 0 ? null : false; });
+  return renovando;
+}
+// chamada de quem está logado: renova 1 minuto antes de vencer; num 401 tenta renovar uma vez; se não der, volta ao login.
+// Devolve null quando mandou para o login.
+async function api(caminho, opcoes = {}) {
+  if (!sessao) { telaLogin(); return null; }
+  if (sessao.expires_at && sessao.expires_at * 1000 - Date.now() < 60_000) await renovar();
+  let r = await chamar(caminho, { ...opcoes, token: sessao?.access_token });
+  if (r.status === 401 && (await renovar())) r = await chamar(caminho, { ...opcoes, token: sessao.access_token });
+  if (r.status === 401) { salvarSessao(null); telaLogin("Sua sessão terminou. Entre novamente."); return null; }
+  return r;
+}
+
+// ---------------- navegação ----------------
+const BASE = location.pathname;
+const ir = (busca) => { history.pushState(null, "", BASE + busca); rota(); };
+window.addEventListener("popstate", () => rota());
+function rota() {
+  msg();
+  if (!sessao) return telaLogin();
+  desenharMenu();
+  const q = new URLSearchParams(location.search);
+  if (q.get("id")) return abrirPlano(q.get("id"));
+  if (q.has("equipe")) return telaEquipe();
+  return telaLista();
+}
+function desenharMenu(ativo) {
+  const u = sessao?.usuario || {};
+  $("#menu").hidden = !sessao;
+  $("#menu-equipe").hidden = u.papel !== "admin";
+  $("#quem").textContent = u.nome || u.email || "";
+  const aba = ativo || (new URLSearchParams(location.search).has("equipe") ? "equipe" : "lista");
+  $$("#menu [data-ir]").forEach((b) => b.classList.toggle("ativo", b.dataset.ir === aba));
+}
+$$("#menu [data-ir]").forEach((b) => b.addEventListener("click", () => ir(b.dataset.ir === "equipe" ? "?equipe" : "")));
+$("#sair").addEventListener("click", async () => {
+  if (sessao?.access_token) await chamar("?auth=sair", { method: "POST", token: sessao.access_token });
+  salvarSessao(null);
+  history.pushState(null, "", BASE);
+  telaLogin("Você saiu.", true);
 });
-if (idUrl && $("#chave").value) $("#f").requestSubmit();
+
+// ---------------- login ----------------
+function telaLogin(aviso = "", bom = false) {
+  $("#menu").hidden = true;
+  document.title = "Entrar · Diagnóstico MK";
+  saida(`<div class="entrada"><form class="card" id="f-login" autocomplete="on">
+    <h1>Área da equipe</h1><p>Entre com o seu e-mail e senha da Maranata.</p>
+    <label>E-mail<input id="l-email" type="email" autocomplete="username" required></label>
+    <label>Senha<input id="l-senha" type="password" autocomplete="current-password" required></label>
+    <button type="submit">Entrar</button>
+    <button type="button" class="link" id="esqueci">Esqueci minha senha</button>
+  </form></div>`);
+  msg(aviso, bom);
+  $("#l-email").focus();
+  $("#f-login").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const bt = $("#f-login button[type=submit]"); bt.disabled = true; bt.textContent = "Entrando…";
+    const r = await chamar("?auth=login", { method: "POST", body: { email: $("#l-email").value.trim(), senha: $("#l-senha").value } });
+    bt.disabled = false; bt.textContent = "Entrar";
+    if (!r.ok) return msg(r.j.erro || "Não foi possível entrar.");
+    salvarSessao(r.j);
+    rota();
+  });
+  $("#esqueci").addEventListener("click", () => telaEsqueci($("#l-email").value.trim()));
+}
+function telaEsqueci(email = "") {
+  saida(`<div class="entrada"><form class="card" id="f-esq">
+    <h1>Nova senha</h1><p>Informe o seu e-mail. Se ele for da equipe, enviamos um link para definir uma nova senha (vale por 1 hora).</p>
+    <label>E-mail<input id="e-email" type="email" autocomplete="username" required value="${esc(email)}"></label>
+    <button type="submit">Enviar link</button>
+    <button type="button" class="link" id="voltar-login">Voltar ao login</button>
+  </form></div>`);
+  msg();
+  $("#e-email").focus();
+  $("#voltar-login").addEventListener("click", () => telaLogin());
+  $("#f-esq").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const r = await chamar("?auth=recuperar", { method: "POST", body: { email: $("#e-email").value.trim() } });
+    if (!r.ok) return msg(r.j.erro || "Não foi possível enviar. Tente de novo.");
+    telaLogin(r.j.mensagem || "Se o e-mail for da equipe, enviamos o link.", true);
+  });
+}
+
+// ---------------- criar senha (link do convite ou de nova senha) ----------------
+async function telaCriarSenha(token, tipo) {
+  $("#menu").hidden = true;
+  saida('<div class="vazio">Conferindo o link…</div>');
+  const eu = await chamar("?auth=eu", { token });
+  if (!eu.ok) return telaLogin("Este link expirou. Peça um novo.");
+  const convite = tipo === "invite";
+  document.title = (convite ? "Criar senha" : "Nova senha") + " · Diagnóstico MK";
+  saida(`<div class="entrada"><form class="card" id="f-senha">
+    <h1>${convite ? "Crie a sua senha" : "Defina a nova senha"}</h1>
+    <p>${esc(eu.j.usuario?.email || "")}. Use pelo menos ${SENHA_MIN} caracteres.</p>
+    <input type="email" autocomplete="username" value="${esc(eu.j.usuario?.email || "")}" hidden>
+    <label>Senha<input id="s1" type="password" autocomplete="new-password" required minlength="${SENHA_MIN}"></label>
+    <label>Repita a senha<input id="s2" type="password" autocomplete="new-password" required minlength="${SENHA_MIN}"></label>
+    <button type="submit">Salvar e entrar</button>
+  </form></div>`);
+  msg();
+  $("#s1").focus();
+  $("#f-senha").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const s1 = $("#s1").value, s2 = $("#s2").value;
+    if (s1.length < SENHA_MIN) return msg(`A senha precisa ter pelo menos ${SENHA_MIN} caracteres.`);
+    if (s1 !== s2) return msg("As duas senhas não são iguais.");
+    const r = await chamar("?auth=senha", { method: "POST", token, body: { senha: s1 } });
+    if (!r.ok) return r.status === 401 ? telaLogin(r.j.erro || "Este link expirou. Peça um novo.") : msg(r.j.erro || "Não foi possível salvar a senha.");
+    await chamar("?auth=sair", { method: "POST", token });   // fecha a sessão do link
+    const l = await chamar("?auth=login", { method: "POST", body: { email: eu.j.usuario.email, senha: s1 } });
+    if (!l.ok) return telaLogin("Senha salva. Entre com o seu e-mail e a nova senha.", true);
+    salvarSessao(l.j);
+    history.replaceState(null, "", BASE);
+    rota();
+    msg("Senha salva.", true);
+  });
+}
+
+// ---------------- tabela de diagnósticos ----------------
+const listaEstado = { q: "", pagina: 1 };
+const classeStatus = { "Pronto": "pronto", "Processando": "processando", "Falhou": "falhou", "Dados expirados": "" };
+function telaLista() {
+  document.title = "Diagnósticos · Diagnóstico MK";
+  desenharMenu("lista");
+  saida(`<div class="pagina">
+    <div class="topo-lista"><h1>Diagnósticos</h1>
+      <input id="busca" type="search" placeholder="Buscar por empresa, código, cidade ou nome do lead" value="${esc(listaEstado.q)}" aria-label="Buscar diagnósticos"></div>
+    <div id="tabela"><div class="vazio">Carregando…</div></div>
+  </div>`);
+  let espera;
+  $("#busca").addEventListener("input", (ev) => {
+    clearTimeout(espera);
+    espera = setTimeout(() => { listaEstado.q = ev.target.value.trim(); listaEstado.pagina = 1; carregarLista(); }, 300);
+  });
+  carregarLista();
+}
+async function carregarLista() {
+  const { q, pagina } = listaEstado;
+  const r = await api(`?lista&pagina=${pagina}${q ? `&q=${encodeURIComponent(q)}` : ""}`);
+  if (!r || !$("#tabela")) return;
+  if (q !== listaEstado.q || pagina !== listaEstado.pagina) return;   // chegou uma resposta antiga
+  if (!r.ok) { $("#tabela").innerHTML = `<div class="vazio">${esc(r.j.erro || "Não foi possível carregar a lista.")}</div>`; return; }
+  const { itens, total, por_pagina } = r.j;
+  if (!itens.length) { $("#tabela").innerHTML = `<div class="vazio">${q ? "Nenhum diagnóstico encontrado para essa busca." : "Ainda não há diagnósticos."}</div>`; return; }
+  const de = (pagina - 1) * por_pagina + 1, ate = de + itens.length - 1;
+  const linhas = itens.map((x) => {
+    const abre = x.rotulo === "Pronto";
+    const data = new Date(x.criado_em).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
+    return `<tr${abre ? ` class="abre" tabindex="0" data-codigo="${esc(x.codigo)}" title="Abrir o plano interno"` : ` title="${esc(x.rotulo)}: o plano não abre"`}>
+      <td class="sub">${esc(data)}</td><td class="mono">${esc(x.codigo)}</td>
+      <td class="emp">${esc(x.negocio)}</td><td>${esc(x.segmento)}</td><td>${esc(x.cidade)}</td>
+      <td>${x.nota === null ? "–" : nota(x.nota)}</td>
+      <td>${x.temperatura ? `<span class="temp ${esc(x.temperatura)}">${esc(x.temperatura)}</span>` : "–"}</td>
+      <td><span class="st ${classeStatus[x.rotulo] || ""}">${esc(x.rotulo)}</span></td></tr>`;
+  }).join("");
+  $("#tabela").innerHTML = `<div class="tabela-rola"><table class="diag">
+      <thead><tr><th>Data</th><th>Código</th><th>Empresa</th><th>Ramo</th><th>Cidade</th><th>Nota</th><th>Temperatura</th><th>Status</th></tr></thead>
+      <tbody>${linhas}</tbody></table></div>
+    <div class="paginacao"><span>Mostrando ${de}–${ate} de ${total}</span><span style="display:flex;gap:8px">
+      <button type="button" class="fio mini" id="ant"${pagina <= 1 ? " disabled" : ""}>Anteriores</button>
+      <button type="button" class="fio mini" id="prox"${ate >= total ? " disabled" : ""}>Próximos</button></span></div>`;
+  $$("#tabela tr.abre").forEach((tr) => {
+    const abrir = () => ir(`?id=${encodeURIComponent(tr.dataset.codigo)}`);
+    tr.addEventListener("click", abrir);
+    tr.addEventListener("keydown", (ev) => { if (ev.key === "Enter") abrir(); });
+  });
+  $("#ant").addEventListener("click", () => { listaEstado.pagina--; carregarLista(); });
+  $("#prox").addEventListener("click", () => { listaEstado.pagina++; carregarLista(); });
+}
+
+// ---------------- diagnóstico interno (o plano completo) ----------------
+async function abrirPlano(codigo) {
+  desenharMenu("lista");
+  saida('<div class="vazio">Carregando…</div>');
+  const r = await api(`?interno=${encodeURIComponent(codigo)}`);
+  if (!r) return;
+  if (!r.ok) {
+    saida(`<div class="vazio"><b>Nada para mostrar</b>${esc(r.j.erro || "Não foi possível abrir.")}<br><br><button type="button" class="fio" id="voltar-lista">Voltar à lista</button></div>`);
+    $("#voltar-lista").addEventListener("click", () => ir(""));
+    return;
+  }
+  history.replaceState(null, "", `${BASE}?id=${encodeURIComponent(r.j.codigo)}`);
+  desenhar(r.j);
+  window.scrollTo(0, 0);
+}
+
+// ---------------- equipe (só administradores) ----------------
+async function telaEquipe() {
+  if (sessao?.usuario?.papel !== "admin") return ir("");
+  document.title = "Equipe · Diagnóstico MK";
+  desenharMenu("equipe");
+  saida('<div class="vazio">Carregando…</div>');
+  const r = await api("?equipe");
+  if (!r) return;
+  if (!r.ok) return saida(`<div class="vazio">${esc(r.j.erro || "Não foi possível carregar a equipe.")}</div>`);
+  const membros = r.j.membros || [];
+  saida(`<div class="pagina">
+    <div class="topo-lista"><h1>Equipe</h1></div>
+    <form class="card convidar" id="f-convidar">
+      <label>Nome<input id="c-nome" required maxlength="80"></label>
+      <label>E-mail<input id="c-email" type="email" required></label>
+      <label>Papel<select id="c-papel"><option value="membro">Membro</option><option value="admin">Administrador</option></select></label>
+      <button type="submit">Convidar</button>
+    </form>
+    <p class="sub" style="margin:0;color:var(--t3);font-size:13px">A pessoa recebe um e-mail com um link para criar a própria senha (vale por 24 horas). Membros veem os diagnósticos; administradores também gerenciam a equipe.</p>
+    <div class="membros">${membros.map((m) => `<div class="membro">
+      <div><b>${esc(m.nome)}</b>${m.voce ? " <span class='sub'>(você)</span>" : ""}<div class="sub">${esc(m.email)} · ${m.papel === "admin" ? "Administrador" : "Membro"} · ${m.pendente ? "Convite enviado, ainda não entrou" : "desde " + esc(new Date(m.criado_em).toLocaleDateString("pt-BR"))}</div></div>
+      ${m.voce ? "" : `<button type="button" class="fio mini" data-remover="${esc(m.user_id)}" data-nome="${esc(m.nome)}">Remover</button>`}
+    </div>`).join("")}</div>
+  </div>`);
+  $("#f-convidar").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const bt = $("#f-convidar button"); bt.disabled = true;
+    const c = await api("?equipe=convidar", { method: "POST", body: { nome: $("#c-nome").value.trim(), email: $("#c-email").value.trim(), papel: $("#c-papel").value } });
+    bt.disabled = false;
+    if (!c) return;
+    if (!c.ok) return msg(c.j.erro || "Não foi possível convidar.");
+    await telaEquipe();
+    msg("Convite enviado.", true);
+  });
+  $$("[data-remover]").forEach((b) => b.addEventListener("click", async () => {
+    if (!confirm(`Remover ${b.dataset.nome} da equipe? A pessoa perde o acesso na hora.`)) return;
+    const c = await api("?equipe=remover", { method: "POST", body: { user_id: b.dataset.remover } });
+    if (!c) return;
+    if (!c.ok) return msg(c.j.erro || "Não foi possível remover.");
+    await telaEquipe();
+    msg("Pessoa removida.", true);
+  }));
+}
+
+// ---------------- início ----------------
+// os links de convite e de nova senha chegam com a sessão no "#" do endereço (ou com o erro, se o link venceu)
+(function inicio() {
+  const h = new URLSearchParams(location.hash.slice(1));
+  if (h.get("error") || h.get("error_code")) {
+    history.replaceState(null, "", BASE);
+    return telaLogin("Este link expirou. Peça um novo.");
+  }
+  if (h.get("access_token") && (h.get("type") === "invite" || h.get("type") === "recovery")) {
+    const token = h.get("access_token"), tipo = h.get("type");
+    history.replaceState(null, "", BASE);
+    return telaCriarSenha(token, tipo);
+  }
+  rota();
+})();
 
 function desenhar(j) {
   const p = j.plano_interno || { areas: [], acoes: [] };
@@ -248,6 +536,7 @@ function desenhar(j) {
     </div>
     <p class="veredito"><b>${esc(j.veredito)}.</b> ${esc(j.resumo)}</p>
     <div class="acoes-top">
+      <button type="button" class="fio" id="voltar-lista">← Voltar à lista</button>
       <button type="button" onclick="window.print()">Imprimir / salvar PDF</button>
       ${j.link_relatorio ? `<button type="button" class="fio" id="copiar">Copiar link do relatório do cliente</button>` : ""}
       <button type="button" class="fio" id="abrir-tudo">Abrir todas as ações</button>
@@ -345,6 +634,7 @@ function desenhar(j) {
   atualizarProgresso();
   $("#abrir-tudo").addEventListener("click", () => $$("details.acao").forEach((d) => (d.open = true)));
   $("#fechar-tudo").addEventListener("click", () => $$("details.acao").forEach((d) => (d.open = false)));
+  $("#voltar-lista").addEventListener("click", () => ir(""));
   const cp = $("#copiar"); if (cp) cp.addEventListener("click", () => navigator.clipboard.writeText(j.link_relatorio).then(() => (cp.textContent = "Link copiado")));
   const primeira = $("details.acao"); if (primeira) primeira.open = true;
   // na impressão, todas as ações abertas
