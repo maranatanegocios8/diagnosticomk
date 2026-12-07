@@ -81,7 +81,19 @@ Deno.test("spin: lead com tudo bom", () => {
   const g = montarGuiaSpin(e);
   assert(g.achados.length >= 1);
   assert(g.achados[0].achado.includes("Site rápido"), JSON.stringify(g.achados));
-  assert(!/não aparece|sem site/i.test(g.tese), g.tese);
+  assert(!/não aparece|sem site|não tem/i.test(g.tese), g.tese);
+  assert(/bom nível/.test(g.tese), g.tese);
+});
+
+Deno.test("spin: tese parte do achado principal, não do TikTok", () => {
+  const e = cheio();
+  e.auditoria.revelacoes.push({ valor: "Fora dos primeiros do Maps", rotulo: "", texto: "Na busca por psicologia em Fortaleza, a sua empresa não aparece entre as 10 primeiras." });
+  e.auditoria.plano_interno.areas.push({ grupo: "tiktok", nome: "TikTok", nota: 0, rotulo: "Ruim", encontrei: "Não encontramos o perfil." });
+  const g = montarGuiaSpin(e);
+  assert(!/tiktok/i.test(g.tese), g.tese);
+  assert(/IA/.test(g.tese), g.tese); // a primeira revelação é a das IAs
+  assert(g.perguntas[1].itens.some((x) => /Maps/.test(x)), "P pergunta do Maps");
+  assert(g.achados.findIndex((a) => /TikTok/.test(a.achado)) === -1 || g.achados.at(-1)!.achado.includes("TikTok"), "TikTok vai por último");
 });
 
 Deno.test("spin: conta da implicação em branco", () => {

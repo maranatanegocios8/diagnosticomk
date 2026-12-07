@@ -51,6 +51,7 @@ function tipoRevelacao(r: { rotulo?: string; texto?: string }): Tipo {
   if (/avalia|crítica/i.test(s)) return "avaliacoes";
   if (/\bsite\b/i.test(s)) return "site";
   if (/responder|resposta/i.test(s)) return "atendimento";
+  if (/\bMaps\b|\bbusca\b/i.test(s)) return "google";
   if (/postar|reels|coment|clique|bio|instagram/i.test(s)) return "instagram";
   return "outro";
 }
@@ -117,14 +118,15 @@ export function montarGuiaSpin(e: EntradaSpin): GuiaSpin {
     tiktok: `Perde alcance com quem ainda não conhece ${negocio}.`,
     outro: `Confirme na reunião se é aqui que ele perde ${cls}.`,
   };
-  const itens: { achado: string; dor: string; tipo: Tipo }[] = [];
+  const itens: { achado: string; dor: string; tipo: Tipo; reserva?: boolean }[] = [];
   for (const rv of Array.isArray(a.revelacoes) ? a.revelacoes : []) {
     const tipo = tipoRevelacao(rv);
     const achado = [txt(rv.valor), txt(rv.rotulo)].filter(Boolean).join(" ") + (txt(rv.texto) ? `: ${txt(rv.texto)}` : "");
     if (achado.trim()) itens.push({ achado, dor: DOR[tipo], tipo });
   }
   const areas: any[] = (Array.isArray(a.plano_interno?.areas) ? a.plano_interno.areas : []).filter((x: any) => num(x?.nota) !== null);
-  const porNota = [...areas].sort((x, y) => x.nota - y.nota);
+  // TikTok não pesa na nota geral: entra só depois das outras áreas
+  const porNota = [...areas].sort((x, y) => (Number(x.grupo === "tiktok") - Number(y.grupo === "tiktok")) || (x.nota - y.nota));
   for (const ar of porNota.filter((x) => x.nota < 6)) {
     const tipo = tipoArea(ar);
     // a mesma lacuna já veio numa revelação: não repete
@@ -133,7 +135,7 @@ export function montarGuiaSpin(e: EntradaSpin): GuiaSpin {
   }
   if (!itens.length && porNota.length) {
     const ar = porNota[0];
-    itens.push({ achado: `${txt(ar.nome)} (nota ${nota1(ar.nota)}): ${txt(ar.encontrei)}`, dor: `Está bom, mas é o ponto mais fraco dos canais: confirme se é aqui que ele perde ${cls}.`, tipo: tipoArea(ar) });
+    itens.push({ achado: `${txt(ar.nome)} (nota ${nota1(ar.nota)}): ${txt(ar.encontrei)}`, dor: `Está bom, mas é o ponto mais fraco dos canais: confirme se é aqui que ele perde ${cls}.`, tipo: tipoArea(ar), reserva: true });
   }
   if (!itens.length) itens.push({ achado: "Diagnóstico sem dados suficientes nesta área: confirmar na reunião.", dor: `Pergunte onde ele sente que perde mais ${cls}.`, tipo: "outro" });
   const achados = itens.slice(0, 5);
@@ -142,13 +144,23 @@ export function montarGuiaSpin(e: EntradaSpin): GuiaSpin {
   const OBJ: Record<string, string> = { clientes: `trazer mais ${cls} novos`, ticket: `vender mais para cada ${cl}`, fidelizar: `fazer o ${cl} voltar mais vezes`, organizar: "organizar o atendimento", marca: "ter uma marca mais profissional" };
   const ORIG_TESE: Record<string, string> = { indicacao: "Hoje depende de indicação, que não se controla", instagram: "Hoje depende do Instagram, que muda o alcance sem aviso", google: `Hoje os ${cls} vêm do Google`, passagem: "Hoje depende de quem passa na frente", anuncios: "Hoje depende de anúncios pagos" };
   const obj = OBJ[r.objetivo] || "crescer";
-  const fraca = porNota.find((x) => x.nota < 6);
+  // a lacuna da tese é a do achado principal (as revelações vêm ordenadas por peso; depois, a área de nota mais baixa)
+  const LACUNA: Record<Tipo, string> = {
+    ia: "quando alguém pede indicação a uma IA, ela cita outros nomes",
+    avaliacoes: "os concorrentes que aparecem antes têm muito mais avaliações",
+    site: "não tem um site que receba quem chega do Google",
+    instagram: "o Instagram não transforma quem chega em conversa",
+    atendimento: "a resposta a quem chama ainda demora",
+    google: "não aparece entre os primeiros do Google Maps",
+    tiktok: "", outro: "",
+  };
+  const principal = itens.find((i) => !i.reserva && LACUNA[i.tipo]);
   const lacuna = semGoogle ? "não aparece no Google Maps, onde a maioria procura"
-    : fraca ? `o ponto mais fraco é ${txt(fraca.nome).toLowerCase()} (nota ${nota1(fraca.nota)})${!temSite && s ? " e não tem site próprio" : ""}`
+    : principal ? LACUNA[principal.tipo]
     : !temSite && s ? "não tem site próprio para receber quem chega do Google"
     : "os canais já estão em bom nível: o ganho está em transformar quem chega em agenda";
-  const tese = `${ORIG_TESE[r.origem_clientes] ? ORIG_TESE[r.origem_clientes] + ". " : ""}O objetivo é ${obj} nos próximos 90 dias, e ${lacuna}. ` +
-    `O trabalho é fazer ${negocio} ser encontrado e escolhido por quem procura ${segMin} em ${cidade}. Confirme na reunião antes de propor.`;
+  const tese = `${ORIG_TESE[r.origem_clientes] ? ORIG_TESE[r.origem_clientes] + ". " : ""}O objetivo é ${obj} nos próximos 90 dias, e hoje ${lacuna}. ` +
+    `O trabalho é fazer quem procura ${segMin} em ${cidade} encontrar e escolher ${negocio}. Confirme na reunião antes de propor.`;
 
   // ---------------- roteiro
   const roteiro = [
@@ -245,7 +257,7 @@ export function montarGuiaSpin(e: EntradaSpin): GuiaSpin {
   const fechamento = `"${primeiro}, pelo que você me trouxe, o problema não é a qualidade do seu trabalho. É que os seus canais ainda não mostram isso para quem procura ${segMin} em ${cidade}. Posso te apresentar o plano na [dia], às [hora]?"`;
 
   // ---------------- regras
-  const regras = ["Não criticar quem cuida do marketing dele hoje.", `Não prometer número de ${cls} nem de faturamento.`];
+  const regras = ["Não criticar quem cuida do marketing hoje.", `Não prometer número de ${cls} nem de faturamento.`];
   if (et) {
     const cons = txt(et.conselho) || "conselho profissional";
     if (et.preco && et.preco !== "livre") regras.push(`Não sugerir divulgar preço como propaganda (${cons}).`);
