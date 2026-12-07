@@ -1,0 +1,91 @@
+import { assert, assertEquals } from "jsr:@std/assert@1";
+import { type EntradaSpin, montarGuiaSpin } from "./spin.ts";
+
+const cheio = (): EntradaSpin => ({
+  empresa: { negocio: "Consultório Ana Lima", segmento: "Psicólogo", cidade: "Fortaleza" },
+  lead: { nome: "Ana Lima" },
+  respostas: { origem_clientes: "indicacao", investimento: "nada", disposto_investir: "depende", tempo_resposta: "demora", objetivo: "clientes", faturamento: "10_30k", desafio: "agenda vazia às segundas" },
+  auditoria: {
+    nota: 4.2, rotulo: "Atenção",
+    revelacoes: [
+      { valor: "0 de 3", rotulo: "IAs recomendam você", texto: "Quando alguém pede psicólogo em Fortaleza, as respostas citam outros, mas não você." },
+      { valor: "8 vezes", rotulo: "mais avaliações nos concorrentes", texto: "Os concorrentes da busca têm em média 96 avaliações." },
+    ],
+    etica: { profissao: "Psicologia", conselho: "CFP", norma: "Código de Ética", obrigatorio: "nome e CRP", depoimentos: "vedado", antes_depois: "vedado", preco: "vedado", chamadas: "informativa" },
+    plano_interno: { areas: [
+      { grupo: "site", nome: "Site", nota: 2, rotulo: "Ruim", encontrei: "Não encontramos site próprio." },
+      { grupo: "google", nome: "Avaliações", nota: 5, rotulo: "Atenção", encontrei: "12 avaliações, nota 4,9." },
+      { grupo: "instagram", nome: "Frequência", nota: 8, rotulo: "Bom", encontrei: "10 posts em 30 dias." },
+    ] },
+  },
+  dados: {
+    google: { encontrado: true, nota: 4.9, avaliacoes: 12 },
+    instagram: { encontrado: true, username: "analima.psi", seguidores: 1800, ultimo_post_dias: 3 },
+    site: { tem_site: false },
+    concorrentes: { posicao_negocio: 7, concorrentes: [{ titulo: "Clínica X", nota: 4.8, avaliacoes: 120 }] },
+  },
+});
+
+const vazio = (): EntradaSpin => ({
+  empresa: { negocio: "X", segmento: "Barbearia", cidade: "Recife" }, lead: { nome: "" }, respostas: {},
+  auditoria: { nota: 0, revelacoes: [], etica: null, plano_interno: { areas: [] } }, dados: {},
+});
+
+const ficha = (g: ReturnType<typeof montarGuiaSpin>, r: string) => g.ficha.find((f) => f.rotulo === r)?.valor;
+
+Deno.test("spin: estrutura completa", () => {
+  const g = montarGuiaSpin(cheio());
+  assertEquals(g.roteiro.map((r) => r.minutos), ["0–3", "3–7", "7–13", "13–19", "19–23", "23–30"]);
+  assertEquals(g.perguntas.map((p) => p.letra), ["S", "P", "I", "N"]);
+  for (const p of g.perguntas) assert(p.itens.length >= 2, p.letra);
+  assert(g.achados.length >= 1 && g.achados.length <= 5);
+  assert(g.subtitulo.includes("Reunião de 30 min") && g.subtitulo.includes("Fortaleza"));
+  assert(g.objecoes.length >= 3 && g.objecoes.length <= 6);
+  assert(g.anotacoes.length >= 4);
+});
+
+Deno.test("spin: usa o quiz", () => {
+  const g = montarGuiaSpin(cheio());
+  assertEquals(ficha(g, "De onde vêm os clientes"), "Indicação de outros clientes");
+  assertEquals(ficha(g, "Maior desafio"), "agenda vazia às segundas");
+  assert(g.perguntas[0].itens.some((x) => /indicação/i.test(x)), "S fala da indicação");
+  assert(g.objecoes.some((o) => /retorno/i.test(o.objecao + o.resposta)), "objeção do 'depende do retorno'");
+  assert(g.objecoes.some((o) => /indicação/i.test(o.objecao)), "objeção da indicação");
+});
+
+Deno.test("spin: ética do conselho", () => {
+  const g = montarGuiaSpin(cheio());
+  assert(g.regras.some((r) => r.includes("CFP")));
+  const { regras: _r, ...resto } = g;
+  assert(!/divulg\w* (o )?pre[çc]o|desconto|promo[çc][ãa]o/i.test(JSON.stringify(resto)), JSON.stringify(resto));
+  assert(/paciente/i.test(JSON.stringify(resto)), "profissão de saúde fala em paciente");
+});
+
+Deno.test("spin: diagnóstico vazio não quebra", () => {
+  const g = montarGuiaSpin(vazio());
+  const t = JSON.stringify(g);
+  assert(!/undefined|null|NaN/.test(t), t);
+  assertEquals(ficha(g, "Faturamento"), "Perguntar na reunião");
+  assert(g.achados.length >= 1);
+  assertEquals(g.perguntas.map((p) => p.letra), ["S", "P", "I", "N"]);
+});
+
+Deno.test("spin: lead com tudo bom", () => {
+  const e = cheio();
+  e.auditoria.revelacoes = [];
+  e.auditoria.plano_interno.areas = [
+    { grupo: "google", nome: "Avaliações", nota: 9, rotulo: "Bom", encontrei: "300 avaliações." },
+    { grupo: "site", nome: "Site", nota: 8, rotulo: "Bom", encontrei: "Site rápido e com WhatsApp." },
+  ];
+  e.dados.site = { tem_site: true, online: true };
+  const g = montarGuiaSpin(e);
+  assert(g.achados.length >= 1);
+  assert(g.achados[0].achado.includes("Site rápido"), JSON.stringify(g.achados));
+  assert(!/não aparece|sem site/i.test(g.tese), g.tese);
+});
+
+Deno.test("spin: conta da implicação em branco", () => {
+  const g = montarGuiaSpin(cheio());
+  assertEquals(g.conta.linhas.length, 4);
+  for (const l of g.conta.linhas) assert(l.valor.includes("___"), l.valor);
+});
