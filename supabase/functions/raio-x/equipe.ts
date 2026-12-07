@@ -13,6 +13,13 @@ export function validarSenha(s: string): string | null {
   return null;
 }
 
+// link do e-mail de convite ou de nova senha: leva para a nossa página com o código depois do "#".
+// O "#" não vai para servidor nenhum e a troca do código só acontece quando a página roda no navegador:
+// antivírus e pré-visualização de e-mail que "clicam" no link não gastam o convite.
+export function linkDaPagina(pagina: string, codigo: string, tipo: "convite" | "senha"): string {
+  return `${pagina}#t=${encodeURIComponent(codigo)}&tipo=${tipo}`;
+}
+
 // sessão aberta por um link de e-mail (convite ou nova senha), e não pela senha: só serve para criar a senha
 const METODOS_LINK = ["otp", "recovery", "invite", "magiclink"];
 export function sessaoDeLink(amr: string[]): boolean {

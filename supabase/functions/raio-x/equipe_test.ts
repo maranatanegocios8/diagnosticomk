@@ -1,7 +1,14 @@
 import { assert, assertEquals } from "jsr:@std/assert@1";
-import { emailEquipe, limparBusca, linkAindaVale, mensagemFalhaLogin, motivoNaoRemover, rotuloStatus, sessaoDeLink, validarSenha } from "./equipe.ts";
+import { emailEquipe, limparBusca, linkAindaVale, linkDaPagina,mensagemFalhaLogin, motivoNaoRemover, rotuloStatus, sessaoDeLink, validarSenha } from "./equipe.ts";
 
-Deno.test("sessaoDeLink: sessão aberta por link de e-mail (e não por senha)", () => {
+Deno.test("linkDaPagina: o e-mail leva para a nossa página com o código no #, não para o Supabase", () => {
+  const l = linkDaPagina("https://diagnostico.maranatamarketing.com/interno", "abc123def", "convite");
+  assertEquals(l, "https://diagnostico.maranatamarketing.com/interno#t=abc123def&tipo=convite");
+  assert(!l.includes("/auth/v1/"));
+  assertEquals(linkDaPagina("https://x/interno", "a b", "senha"), "https://x/interno#t=a%20b&tipo=senha");
+});
+
+Deno.test("sessaoDeLink:sessão aberta por link de e-mail (e não por senha)", () => {
   assertEquals(sessaoDeLink(["otp"]), true);
   assertEquals(sessaoDeLink(["recovery"]), true);
   assertEquals(sessaoDeLink(["invite"]), true);

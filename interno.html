@@ -482,7 +482,7 @@ async function telaEquipe() {
     <p class="sub" style="margin:0;color:var(--t3);font-size:13px">A pessoa recebe um e-mail com um link para criar a própria senha (vale por 24 horas). Membros veem os diagnósticos; administradores também gerenciam a equipe.</p>
     <div class="membros">${membros.map((m) => `<div class="membro">
       <div><b>${esc(m.nome)}</b>${m.voce ? " <span class='sub'>(você)</span>" : ""}<div class="sub">${esc(m.email)} · ${m.papel === "admin" ? "Administrador" : "Membro"} · ${m.pendente ? "Convite enviado, ainda não entrou" : "desde " + esc(new Date(m.criado_em).toLocaleDateString("pt-BR"))}</div></div>
-      ${m.voce ? "" : `<button type="button" class="fio mini" data-remover="${esc(m.user_id)}" data-nome="${esc(m.nome)}">Remover</button>`}
+      ${m.voce ? "" : `<span style="display:flex;gap:6px">${m.pendente ? `<button type="button" class="fio mini" data-reenviar="${esc(m.user_id)}">Reenviar convite</button>` : ""}<button type="button" class="fio mini" data-remover="${esc(m.user_id)}" data-nome="${esc(m.nome)}">Remover</button></span>`}
     </div>`).join("")}</div>
   </div>`);
   $("#f-convidar").addEventListener("submit", async (ev) => {
@@ -495,6 +495,14 @@ async function telaEquipe() {
     await telaEquipe();
     msg("Convite enviado.", true);
   });
+  $$("[data-reenviar]").forEach((b) => b.addEventListener("click", async () => {
+    b.disabled = true;
+    const c = await api("?equipe=reenviar", { method: "POST", body: { user_id: b.dataset.reenviar } });
+    b.disabled = false;
+    if (!c) return;
+    if (!c.ok) return msg(c.j.erro || "Não foi possível reenviar.");
+    msg("Novo convite enviado. O anterior deixou de valer.", true);
+  }));
   $$("[data-remover]").forEach((b) => b.addEventListener("click", async () => {
     if (!confirm(`Remover ${b.dataset.nome} da equipe? A pessoa perde o acesso na hora.`)) return;
     const c = await api("?equipe=remover", { method: "POST", body: { user_id: b.dataset.remover } });
@@ -509,6 +517,18 @@ async function telaEquipe() {
 // os links de convite e de nova senha chegam com a sessão no "#" do endereço (ou com o erro, se o link venceu)
 (function inicio() {
   const h = new URLSearchParams(location.hash.slice(1));
+  // link novo: o código do e-mail só é usado aqui, com a página aberta no navegador
+  if (h.get("t") && (h.get("tipo") === "convite" || h.get("tipo") === "senha")) {
+    const t = h.get("t"), tipo = h.get("tipo");
+    history.replaceState(null, "", BASE);
+    $("#menu").hidden = true;
+    saida('<div class="vazio">Conferindo o link…</div>');
+    chamar("?auth=verificar", { method: "POST", body: { t, tipo } }).then((r) => {
+      if (!r.ok || !r.j.access_token) return telaLogin(r.j.erro || "Este link expirou. Peça um novo.");
+      telaCriarSenha(r.j.access_token, tipo === "convite" ? "invite" : "recovery");
+    });
+    return;
+  }
   if (h.get("error") || h.get("error_code")) {
     history.replaceState(null, "", BASE);
     return telaLogin("Este link expirou. Peça um novo.");

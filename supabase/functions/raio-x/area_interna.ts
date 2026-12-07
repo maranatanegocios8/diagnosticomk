@@ -2,7 +2,7 @@
 // A página interna fala só com esta função; a função fala com o Auth. Toda rota (menos login, renovar,
 // recuperar e iniciar) exige "Authorization: Bearer <token>" de alguém que está na tabela raio_x_equipe.
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
-import { emailEquipe, limparBusca, linkAindaVale, mensagemFalhaLogin, motivoNaoRemover, rotuloStatus, sessaoDeLink, validarSenha, type Papel } from "./equipe.ts";
+import { emailEquipe, limparBusca, linkAindaVale, linkDaPagina,mensagemFalhaLogin, motivoNaoRemover, rotuloStatus, sessaoDeLink, validarSenha, type Papel } from "./equipe.ts";
 
 export type Membro = { id: string; email: string; nome: string; papel: Papel; user: any; amr: string[] };
 
@@ -141,13 +141,28 @@ export function criarAreaInterna(d: Deps) {
       const { data: m } = await db.from(EQUIPE).select("user_id,nome").eq("email", email).maybeSingle();
       if (!m) return resposta;
       const { data, error } = await db.auth.admin.generateLink({ type: "recovery", email, options: { redirectTo: d.paginaInterna } });
-      const link = (data as any)?.properties?.action_link;
-      if (error || !link) { console.error("recuperar", error); return resposta; }
+      const codigo = (data as any)?.properties?.hashed_token;
+      if (error || !codigo) { console.error("recuperar", error); return resposta; }
+      const link = linkDaPagina(d.paginaInterna, codigo, "senha");
       // a função guarda quando o link saiu: o link vale 1 hora, mesmo o Auth aceitando por mais tempo
       await db.auth.admin.updateUserById(m.user_id, { app_metadata: { recuperacao_em: new Date().toISOString() } });
       const e = emailEquipe("recuperacao", link, m.nome);
       await d.enviarEmail(email, e.assunto, e.html, e.texto);
       return resposta;
+    }
+
+    // a página troca o código do e-mail (depois do "#") por uma sessão de link, que só serve para criar a senha
+    if (acao === "verificar" && req.method === "POST") {
+      if (d.estourou(`verificar:${ip}`, 10, 60_000)) return d.muitas(req, "Muitas tentativas. Aguarde um minuto.");
+      const b = await corpo(req);
+      const tipo = b.tipo === "senha" ? "recovery" : b.tipo === "convite" ? "invite" : "";
+      if (!tipo || typeof b.t !== "string" || !/^[0-9a-f]{20,128}$/i.test(b.t)) return ok(req, { erro: "Este link expirou. Peça um novo." }, 401);
+      const r = await auth("verify", { type: tipo, token_hash: b.t });
+      if (!r.ok || !r.j?.access_token) {
+        console.error("verificar", tipo, r.status, r.j?.error_code || r.j?.code || "", r.j?.msg || r.j?.message || r.j?.error_description || "");
+        return ok(req, { erro: "Este link expirou. Peça um novo." }, 401);
+      }
+      return ok(req, { access_token: r.j.access_token, tipo: b.tipo });
     }
 
     if (acao === "senha" && req.method === "POST") {
@@ -196,13 +211,16 @@ export function criarAreaInterna(d: Deps) {
     const { data: ja } = await db.from(EQUIPE).select("user_id").eq("email", email).maybeSingle();
     if (ja) return { erro: "Essa pessoa já faz parte da equipe.", status: 409 };
     const { data, error } = await db.auth.admin.generateLink({ type: "invite", email, options: { redirectTo: d.paginaInterna, data: { nome } } });
-    const link = (data as any)?.properties?.action_link, id = (data as any)?.user?.id;
-    if (error || !link || !id) { console.error("convidar", error); return { erro: "Não foi possível convidar esse e-mail.", status: 400 }; }
+    const codigo = (data as any)?.properties?.hashed_token, id = (data as any)?.user?.id;
+    if (error || !codigo || !id) { console.error("convidar", error); return { erro: "Não foi possível convidar esse e-mail.", status: 400 }; }
     const { error: e2 } = await db.from(EQUIPE).insert({ user_id: id, email, nome, papel, convidado_por: por });
     if (e2) { console.error("convidar equipe", e2); await db.auth.admin.deleteUser(id); return { erro: "Não foi possível convidar esse e-mail.", status: 400 }; }
-    const e = emailEquipe("convite", link, nome);
+    return await enviarConvite(email, nome, codigo);
+  }
+  async function enviarConvite(email: string, nome: string, codigo: string): Promise<{ erro?: string; status?: number }> {
+    const e = emailEquipe("convite", linkDaPagina(d.paginaInterna, codigo, "convite"), nome);
     const enviou = await d.enviarEmail(email, e.assunto, e.html, e.texto);
-    if (!enviou) return { erro: "A pessoa foi incluída, mas o e-mail do convite não saiu. Remova e convide de novo.", status: 502 };
+    if (!enviou) return { erro: "A pessoa foi incluída, mas o e-mail do convite não saiu. Use \"Reenviar convite\".", status: 502 };
     return {};
   }
 
@@ -237,6 +255,21 @@ export function criarAreaInterna(d: Deps) {
       if (!emailOk(b.email)) return ok(req, { erro: "Informe um e-mail válido." }, 400);
       if (!nome) return ok(req, { erro: "Informe o nome da pessoa." }, 400);
       const r = await convidar(normEmail(b.email), nome, papel, m.id);
+      return r.erro ? ok(req, { erro: r.erro }, r.status) : ok(req, { ok: true });
+    }
+
+    // novo convite para quem ainda não entrou (o anterior deixa de valer)
+    if (acao === "reenviar" && req.method === "POST") {
+      if (d.estourou(`convidar:${m.id}`, 20, 60 * 60_000)) return d.muitas(req, "Muitos convites seguidos. Tente mais tarde.", 600);
+      const b = await corpo(req);
+      const { data: alvo } = await db.from(EQUIPE).select("user_id,email,nome").eq("user_id", String(b.user_id || "")).maybeSingle();
+      if (!alvo) return ok(req, { erro: "Pessoa não encontrada." }, 404);
+      const { data: u } = await db.auth.admin.getUserById(alvo.user_id);
+      if (u?.user?.last_sign_in_at) return ok(req, { erro: "Essa pessoa já entrou. Se esqueceu a senha, ela pode usar \"Esqueci minha senha\"." }, 409);
+      const { data, error } = await db.auth.admin.generateLink({ type: "invite", email: alvo.email, options: { redirectTo: d.paginaInterna, data: { nome: alvo.nome } } });
+      const codigo = (data as any)?.properties?.hashed_token;
+      if (error || !codigo) { console.error("reenviar", error); return ok(req, { erro: "Não foi possível gerar um novo convite." }, 400); }
+      const r = await enviarConvite(alvo.email, alvo.nome, codigo);
       return r.erro ? ok(req, { erro: r.erro }, r.status) : ok(req, { ok: true });
     }
 
